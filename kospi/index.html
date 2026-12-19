@@ -1,0 +1,3693 @@
+<!DOCTYPE html>
+<!-- v13: 코스피 전체 — 코스피 보통주 830종목 전용 · 한 줄 리스트(업비트 100과 같은 슬림 .row)
+     · .l1 이름·코드·현재가·등락률 / .l2 시총순위·시가총액·거래대금·테크니컬·RSI·고저 막대
+     · 오른쪽 .acts(62px): ↗ 트뷰(상위 96종목 정적 링크 · 나머지는 티커 복사 시트) · 🔥 뉴스 · ☆ 관심종목
+     · 검색(전체 830) + 100종목씩 더 보기 · 산업군 필터 + ⭐ 추천종목 · 📋 리스트 / 🟩 히트맵 -->
+<html lang="ko" data-wide>
+<head>
+<script>
+(function(){
+  const origFetch = window.fetch;
+  let cached = null;
+  async function loadJson(){
+    if (!cached){
+      const r = await origFetch("./data.json?t=" + Date.now());
+      cached = await r.json();
+    }
+    return cached;
+  }
+  window.fetch = async function(input, init){
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url.includes("api/load") || url.includes("api/refresh") || url.includes("api/prices") || url.includes("api/coins") || url.includes("api/stocks")){
+      const d = await loadJson();
+      return new Response(JSON.stringify(d), {status: 200, headers: {"Content-Type": "application/json"}});
+    }
+    return origFetch.apply(this, arguments);
+  };
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>코스피 전체</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --card:#fffdf7; --ink:#14120e; --dim:#6f6a5f; --line:#e3ddce;
+    --accent:#0a6b5d; --accent-soft:rgba(10,107,93,.10);
+    --up:#d92d20; --down:#1d4ed8; --flat:#6f6a5f;
+    --hero:#15120d; --hero-ink:#f7f3e8; --hero-dim:#a8a093; --tape:#f5c451;
+    --track:#ece6d7; --chip:#fffdf7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a0c10; --card:#111722; --ink:#eef2f8; --dim:#8b96a8; --line:#1f2735;
+      --accent:#2dd4bf; --accent-soft:rgba(45,212,191,.13);
+      --up:#ff5f57; --down:#5b9bff; --flat:#8b96a8;
+      --hero:#0d131d; --hero-ink:#f2f6fb; --hero-dim:#8b96a8; --tape:#fbbf24;
+      --track:#1c2433; --chip:#131a26;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;line-height:1.45;
+    -webkit-text-size-adjust:100%}
+  .wrap{max-width:860px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+  .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .hide{display:none !important}
+
+  /* ── 상단 보드 ── */
+  .board{background:var(--hero);color:var(--hero-ink);border-radius:18px;padding:16px 16px 12px;
+    position:relative;overflow:hidden}
+  .board::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 80% at 110% -20%,rgba(245,196,81,.16),transparent 60%)}
+  .btop{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-family:'Barlow Condensed',sans-serif;
+    font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--tape)}
+  .dot{width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 0 0 rgba(52,211,153,.6);
+    animation:pulse 2.4s infinite}
+  .dot.off{background:#7b8598;animation:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+  .btop .right{display:flex;align-items:center;gap:8px}
+  .clock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--hero-dim)}
+  .sync{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--hero-ink);
+    width:30px;height:30px;border-radius:9px;font-size:14px;line-height:1;cursor:pointer;padding:0;
+    display:inline-flex;align-items:center;justify-content:center;position:relative;z-index:1}
+  .sync.busy{animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .bnum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;position:relative}
+  .bnum div{min-width:0}
+  .bnum b{display:block;font-family:'JetBrains Mono',monospace;font-size:13.5px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+  .bnum span{display:block;font-size:10.5px;color:var(--hero-dim);letter-spacing:.04em;margin-top:1px}
+  .bnum .up b{color:#ff7b72}.bnum .down b{color:#7cb0ff}
+  .tape{position:relative;margin-top:12px;padding-top:9px;border-top:1px solid rgba(255,255,255,.09);
+    overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+  .tape-in{display:flex;gap:16px;width:max-content;white-space:nowrap;
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--hero-dim);
+    animation:slide 40s linear infinite}
+  .tape-in b{color:var(--hero-ink);font-weight:600}
+  .tape-in .u{color:#ff8b83}.tape-in .d{color:#8cb8ff}
+  @keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){.tape-in{animation:none}}
+
+  /* ── 탭 ── */
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px;overflow-x:visible}
+  .tab{flex:1 1 auto;min-width:0;padding:8px 10px;border-radius:11px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-weight:700;font-size:12.5px;cursor:pointer;
+    font-family:inherit;white-space:nowrap}
+  .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+  /* ── 필터 ── */
+  .filters{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;min-width:0}
+  .views{display:flex;flex-wrap:wrap;gap:6px}
+  .vw{flex:0 0 auto;padding:7px 12px;border-radius:9px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-size:12.5px;font-weight:700;cursor:pointer;
+    font-family:inherit;white-space:nowrap}
+  .vw.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;overflow-x:visible;min-width:0;padding-bottom:1px}
+  .chip{flex:0 0 auto;padding:6px 10px;border-radius:999px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit}
+  .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .condchips{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .condchips .chip{font-size:11px;padding:5px 9px}
+  .sorts{display:flex;flex-wrap:wrap;gap:5px;align-items:center;overflow-x:visible;min-width:0}
+  .sort{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:6px 9px;border-radius:9px;
+    border:1px solid var(--line);background:var(--chip);color:var(--dim);font-size:11.5px;font-weight:700;
+    cursor:pointer;font-family:inherit}
+  .sort.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .sort i{font-style:normal;font-family:'JetBrains Mono',monospace}
+  .meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
+    font-size:11.5px;color:var(--dim);margin:2px 2px 9px}
+  .meta .warn{color:var(--up)}
+  .foot{font-size:10.5px;color:var(--dim);margin:10px 4px 0;line-height:1.5}
+
+  /* ── 종목 행 (한 줄 리스트) ── */
+  .list{display:flex;flex-direction:column;gap:6px;min-width:0}
+  @media (min-width:700px){.list{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}}
+  .row{display:flex;align-items:stretch;gap:0;background:var(--card);border:1px solid var(--line);
+    border-left:3px solid var(--line);border-radius:12px;min-width:0;overflow:hidden}
+  .row.pk{border-left-color:var(--tape)}
+  .row.pk .sym::before{content:"★";color:#c9930a;margin-right:2px;font-style:normal}
+  @media (prefers-color-scheme: dark){.row.pk .sym::before{color:#fbbf24}}
+  .row .lnk{flex:1 1 auto;min-width:0;display:block;padding:8px 4px 7px 10px;color:inherit}
+  .row .l1{display:flex;align-items:center;gap:5px;min-width:0}
+  .row .nm{font-size:13.5px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;max-width:44%;flex:0 1 auto;min-width:0}
+  .row .sym{font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--dim);letter-spacing:.01em;
+    flex:0 0 auto;padding:1px 4px;border-radius:4px;background:var(--track);font-style:normal}
+  .row .px{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+    letter-spacing:-.03em;white-space:nowrap;flex:0 0 auto}
+  .row .px.none{color:var(--dim);font-size:10.5px;font-weight:500;letter-spacing:0}
+  .row .chg{font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;padding:1.5px 5px;
+    border-radius:6px;background:var(--track);color:var(--flat);white-space:nowrap;flex:0 0 auto;
+    min-width:52px;text-align:right}
+  .row .chg.up{color:var(--up);background:rgba(217,45,32,.11)}
+  .row .chg.down{color:var(--down);background:rgba(29,78,216,.11)}
+  .row .l2{display:flex;align-items:center;gap:4px;margin-top:4px;min-width:0;
+    font-size:9.5px;color:var(--dim);white-space:nowrap;overflow:hidden;line-height:1.4}
+  .row .l2 .cap{font-weight:700;color:var(--ink);opacity:.66;white-space:nowrap;flex:0 0 auto;
+    font-family:'JetBrains Mono',monospace}
+  .row .l2 .turn{font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+  .row .l2 .tch{font-weight:700;padding:0 5px;border-radius:5px;background:var(--track);flex:0 0 auto}
+  .tch.sb{background:rgba(217,45,32,.18);color:var(--up)}
+  .tch.b{background:rgba(217,45,32,.10);color:var(--up)}
+  .tch.n{background:var(--track);color:var(--dim)}
+  .tch.s{background:rgba(29,78,216,.10);color:var(--down)}
+  .tch.ss{background:rgba(29,78,216,.18);color:var(--down)}
+  @media (prefers-color-scheme: dark){
+    .tch.sb{background:rgba(255,95,87,.22)}
+    .tch.b{background:rgba(255,95,87,.13)}
+    .tch.s{background:rgba(91,155,255,.13)}
+    .tch.ss{background:rgba(91,155,255,.22)}
+  }
+  .row .l2 .rsi{font-family:'JetBrains Mono',monospace;flex:0 0 auto}
+  .rsi.hot{color:var(--up)}
+  .rsi.cold{color:var(--down)}
+  .row .l2 .bar{position:relative;flex:1 1 22px;min-width:16px;height:3px;border-radius:99px;
+    background:var(--track);overflow:hidden}
+  .row .l2 .bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;
+    background:var(--flat);opacity:.5}
+  .row .l2 .bar i.up{background:var(--up);opacity:.75}
+  .row .l2 .bar i.down{background:var(--down);opacity:.75}
+  .row.nodata{opacity:.62}
+  .row .wmeta{margin-top:3px;font-size:9.5px;color:var(--dim);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .row .wmeta .wt{overflow-wrap:anywhere}
+  .row .acts{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:2px;align-content:center;
+    padding:4px 5px 4px 3px;border-left:1px dashed var(--line);width:62px}
+  .row .acts button,.row .acts a{height:21px;border-radius:6px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-size:11px;line-height:1;cursor:pointer;padding:0;
+    display:flex;align-items:center;justify-content:center;text-decoration:none;font-family:inherit}
+  .row .acts .ch{grid-column:1/-1;color:var(--accent);border-color:var(--accent);
+    background:var(--accent-soft);font-size:12px;font-weight:800}
+  .row .acts .st.on{color:#8a6100;border-color:#e0a907;background:rgba(245,182,10,.2)}
+  @media (prefers-color-scheme: dark){.row .acts .st.on{color:#fbbf24;border-color:#fbbf24}}
+  .row .acts .nb{color:#b45309}
+  @media (prefers-color-scheme: dark){.row .acts .nb{color:#fbbf24}}
+  .row.flash{animation:flash 1.5s ease-out}
+  @keyframes flash{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 2px transparent}}
+
+  /* ── 히트맵 (섹터 모자이크) ── */
+  .heat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 9px 10px;margin-bottom:8px}
+  .heat-top{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-size:10.5px;color:var(--dim);margin:1px 2px 7px}
+  .heat-legend{display:flex;align-items:center;gap:6px;font-size:10px}
+  .heat-legend i{display:inline-block;width:11px;height:8px;border-radius:2px}
+  .lg-dn{background:rgb(30,74,180)}.lg-fl{background:rgb(134,128,117)}.lg-up{background:rgb(198,38,28)}
+  .heat-canvas{position:relative;width:100%;height:min(70vh,600px);min-height:380px;
+    border-radius:10px;overflow:hidden;background:var(--track)}
+  .hg{position:absolute;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .hg-t{position:absolute;left:3px;top:1px;z-index:2;font-size:9px;font-weight:800;letter-spacing:.02em;
+    color:var(--dim);background:var(--card);border-radius:4px;padding:0 3px;white-space:nowrap}
+  .ht{position:absolute;box-sizing:border-box;border:1px solid var(--bg);border-radius:3px;overflow:hidden;
+    cursor:pointer;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    text-align:center;padding:0 1px;line-height:1.1}
+  .ht .hn{font-size:10px;font-weight:800;letter-spacing:-.02em;max-width:100%;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .ht .hc{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;opacity:.94}
+  .ht.sel{outline:2px solid #fffdf7;outline-offset:-2px}
+  .heat-note{margin:7px 2px 0;font-size:10px;color:var(--dim);line-height:1.45}
+
+  /* ── 관심종목 헤더 ── */
+  .wsum{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 12px;margin-bottom:8px}
+  .wsum .big{font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700}
+  .wsum .lbl{font-size:11px;color:var(--dim);display:block;margin-top:1px}
+  .ghost{font-size:12px;font-weight:700;font-family:inherit;color:var(--accent);
+    background:var(--accent-soft);border:1px solid var(--accent);border-radius:9px;padding:7px 10px;cursor:pointer}
+  .form{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:8px}
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fgrid .full{grid-column:1/-1}
+  label{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
+  input,select{width:100%;padding:9px 10px;border-radius:9px;border:1px solid var(--line);
+    background:var(--bg);color:var(--ink);font-size:13.5px;font-family:inherit}
+  .btn{width:100%;padding:11px;border:0;border-radius:10px;background:var(--accent);color:#fff;
+    font-weight:700;font-size:13.5px;font-family:inherit;cursor:pointer;margin-top:2px}
+  .note{font-size:11px;color:var(--dim);margin:9px 2px 0;line-height:1.5}
+  .sep{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin:14px 2px 7px}
+  .sep::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* ── 일지 ── */
+  .logrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    margin-bottom:7px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .logrow .l1{font-size:13px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+  .logrow .l2{font-size:11px;color:var(--dim);margin-top:2px;overflow-wrap:anywhere}
+  .logrow .rm{border:0;background:transparent;color:var(--dim);font-size:11px;font-family:inherit;
+    cursor:pointer;flex:0 0 auto;text-decoration:underline;padding:0}
+  .logrow .side{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap}
+  .side.buy{color:var(--up);background:rgba(217,45,32,.12)}
+  .side.sell{color:var(--down);background:rgba(29,78,216,.12)}
+  .side.acc{color:var(--accent);background:var(--accent-soft)}
+  .empty{font-size:12.5px;color:var(--dim);padding:14px 4px;text-align:center}
+  .ask-link{display:block;text-align:center;padding:11px;border-radius:11px;background:var(--card);
+    border:1px dashed var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:13px;margin-top:12px}
+
+  /* ── 종목 뉴스 바텀시트 ── */
+  body.sheet-open{overflow:hidden}
+  .sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+  .sheet-wrap.hide{display:none !important}
+  .sheet-bg{position:absolute;inset:0;background:rgba(10,9,6,.46);animation:fadein .16s ease-out}
+  .sheet{position:relative;width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;
+    background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;
+    box-shadow:0 -18px 44px rgba(0,0,0,.26);animation:rise .2s cubic-bezier(.2,.9,.3,1)}
+  @keyframes rise{from{transform:translateY(16px);opacity:.55}to{transform:none;opacity:1}}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.sheet,.sheet-bg{animation:none}}
+  .sheet-grip{width:34px;height:4px;border-radius:99px;background:var(--line);margin:8px auto 0;flex:0 0 auto}
+  .sheet-top{display:flex;align-items:flex-start;gap:10px;padding:9px 16px 9px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  .sheet-who{min-width:0;flex:1 1 auto}
+  .sheet-kicker{display:block;font-family:'Barlow Condensed',sans-serif;font-size:11px;
+    letter-spacing:.18em;text-transform:uppercase;color:#a16207}
+  @media (prefers-color-scheme: dark){.sheet-kicker{color:#fbbf24}}
+  .sheet-who h2{margin:1px 0 0;font-size:19px;line-height:1.25;letter-spacing:-.02em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-sub{display:block;margin-top:2px;font-family:'JetBrains Mono',monospace;font-size:11px;
+    color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-x{flex:0 0 auto;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-family:inherit;font-size:13px;line-height:1;cursor:pointer}
+  .sheet-body{flex:1 1 auto;min-height:170px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:2px 14px 12px}
+  .news-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--dim);
+    padding:8px 2px 2px}
+  .news-meta .warn{color:var(--up)}
+  .news-item{display:block;width:100%;text-align:left;font-family:inherit;color:inherit;
+    background:transparent;border:0;border-bottom:1px dashed var(--line);padding:10px 2px;cursor:pointer}
+  .news-item:last-child{border-bottom:0}
+  .ni-top{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--dim);min-width:0}
+  .ni-press{font-weight:800;color:var(--ink);opacity:.74;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;max-width:58%}
+  .ni-sep{opacity:.5}
+  .ni-title{font-size:13.5px;font-weight:700;line-height:1.38;margin-top:3px;letter-spacing:-.01em;
+    overflow-wrap:anywhere}
+  .ni-sum{font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:4px;overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .news-item.open .ni-sum{display:block;-webkit-line-clamp:unset;overflow:visible}
+  .ni-more{display:inline-block;font-size:10px;font-weight:800;color:var(--accent);margin-top:4px}
+  .news-item.open .ni-more::after{content:"접기"}
+  .news-item:not(.open) .ni-more::after{content:"요약 더 보기"}
+  .sk{padding:11px 2px;border-bottom:1px dashed var(--line)}
+  .sk i{display:block;height:9px;border-radius:5px;background:var(--track);margin-bottom:7px;
+    animation:sk 1.2s ease-in-out infinite}
+  .sk i:nth-child(1){width:38%}
+  .sk i:nth-child(2){width:92%;height:11px}
+  .sk i:nth-child(3){width:76%;margin-bottom:0}
+  @keyframes sk{0%{opacity:.5}50%{opacity:1}100%{opacity:.5}}
+  .news-msg{text-align:center;padding:26px 10px;font-size:12.5px;color:var(--dim);line-height:1.55}
+  .news-msg b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:4px}
+  .news-retry{margin-top:11px;padding:8px 15px;border-radius:9px;border:1px solid var(--accent);
+    background:var(--accent-soft);color:var(--accent);font-family:inherit;font-weight:700;
+    font-size:12px;cursor:pointer}
+  .sheet-foot{flex:0 0 auto;padding:8px 14px calc(10px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);background:var(--card)}
+  .sheet-ask{display:block;text-align:center;padding:10px;border-radius:11px;border:1px dashed var(--line);
+    color:var(--ink);text-decoration:none;font-size:12.5px;font-weight:700}
+
+  /* 트뷰 티커 시트 */
+  .shlinks{display:flex;flex-direction:column;gap:6px}
+  .shl{display:block;width:100%;text-align:center;padding:11px;border-radius:11px;background:var(--accent);
+    color:#fff;text-decoration:none;font-size:13px;font-weight:800;border:0;font-family:inherit;cursor:pointer}
+  .shl.alt{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
+  .tvtick{display:block;margin:10px 0 8px;padding:13px 12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:16.5px;
+    font-weight:800;letter-spacing:-.02em;text-align:center;overflow-wrap:anywhere;
+    -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  .tvtick::selection{background:var(--accent);color:#fff}
+  .tvstat{margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:12px;font-weight:700;
+    line-height:1.45;text-align:center;background:var(--accent-soft);color:var(--accent);
+    overflow-wrap:anywhere}
+  .tvstat.warn{background:rgba(229,50,45,.12);color:var(--up)}
+  @media (prefers-color-scheme: dark){.tvstat.warn{color:#ff8b83}}
+  .tvhow{font-size:11px;color:var(--dim);line-height:1.6;margin:0;padding-left:17px}
+  .tvhow li{margin-bottom:2px}
+  .tvhow b{color:var(--ink);opacity:.8}
+  .tvwho{margin:9px 0 0;font-size:11px;color:var(--dim);text-align:center}
+
+  /* ── 전체 종목: 검색·더 보기·링크 없는 줄 ── */
+  .search{margin:0 0 7px}
+  .search input{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);
+    background:var(--chip);color:var(--ink);font-size:13px;font-family:inherit}
+  .search input::placeholder{color:var(--dim)}
+  .more{width:100%;padding:12px;margin-top:9px;border-radius:11px;border:1px dashed var(--line);
+    background:var(--card);color:var(--ink);font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}
+  .more:active{background:var(--accent-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="board">
+    <div class="btop">
+      <span class="tag"><i class="dot" id="dot"></i>KOSPI ALL</span>
+      <span class="right">
+        <span class="clock mono" id="clock">--:--</span>
+        <button class="sync" id="syncBtn" type="button" aria-label="새로고침">⟳</button>
+      </span>
+    </div>
+    <div class="bnum">
+      <div class="up"><b id="sUp">–</b><span>상승</span></div>
+      <div class="down"><b id="sDown">–</b><span>하락</span></div>
+      <div><b id="sFlat">–</b><span>보합</span></div>
+      <div><b id="sTurn">–</b><span>거래대금</span></div>
+    </div>
+    <div class="tape"><div class="tape-in" id="tape"></div></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab on" type="button" data-view="market">📊 코스피 전체</button>
+    <button class="tab" type="button" data-view="watch">⭐ 내 관심종목</button>
+    <button class="tab" type="button" data-view="log">📝 매매일지</button>
+  </nav>
+
+  <!-- 코스피 전체 필터 -->
+  <div id="hdr-market" class="filters">
+    <div class="views" id="viewRow">
+      <button class="vw on" type="button" data-mode="list">📋 리스트</button>
+      <button class="vw" type="button" data-mode="heat">🟩 히트맵</button>
+    </div>
+    <div class="search"><input type="search" id="q" placeholder="종목명·코드 검색 — 코스피 전체" autocomplete="off"></div>
+    <div class="chips" id="secChips"></div>
+    <div id="condChips" class="condchips">
+      <div class="chips" id="condChg"></div>
+      <div class="chips" id="condTech"></div>
+      <div class="chips" id="condTurn"></div>
+      <div class="chips" id="condMcap"></div>
+    </div>
+    <div class="sorts" id="sortRow">
+      <button class="sort on" type="button" data-sort="rate"><i>↓</i> 등락률</button>
+      <button class="sort" type="button" data-sort="vol"><i>↓</i> 거래대금</button>
+      <button class="sort" type="button" data-sort="price"><i>↓</i> 현재가</button>
+      <button class="sort" type="button" data-sort="tech"><i>↓</i> 테크니컬</button>
+      <button class="sort" type="button" data-sort="mcap"><i>↓</i> 시총</button>
+    </div>
+  </div>
+
+  <!-- 관심종목 헤더 -->
+  <div id="hdr-watch" class="hide">
+    <div class="wsum">
+      <div>
+        <span class="big" id="wCount">0</span><span class="lbl" id="wMood">담은 종목</span>
+      </div>
+      <button class="ghost" type="button" id="formBtn">＋ 직접 추가</button>
+    </div>
+    <div class="form hide" id="addForm">
+      <div class="fgrid">
+        <div class="full"><label>종목명 / 종목코드</label><input type="text" id="wSym" placeholder="예: 삼성전자, 005930"></div>
+        <div><label>목표가 / 기준가</label><input type="text" id="wTarget" placeholder="예: 185,000"></div>
+        <div><label>메모</label><input type="text" id="wMemo" placeholder="지지선, 담은 이유"></div>
+        <div class="full"><button class="btn" type="button" id="addWatchBtn">관심종목 저장</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="meta" id="meta"></div>
+
+  <!-- 🟩 히트맵 -->
+  <div id="heatWrap" class="heat hide">
+    <div class="heat-top">
+      <span id="heatNote">타일 크기 = 시가총액 · 색 = 등락률</span>
+      <span class="heat-legend"><i class="lg-dn"></i>하락 <i class="lg-fl"></i>보합 <i class="lg-up"></i>상승</span>
+    </div>
+    <div class="heat-canvas" id="heat"></div>
+    <p class="heat-note" id="heatFoot">섹터별 모자이크 — 타일을 탭하면 리스트로 돌아가 그 종목 줄로 이동해요(🔥 뉴스·☆ 관심).</p>
+  </div>
+
+  <div class="list" id="board">
+    <div class="row mk-kr" data-key="005930" data-sym="KRX:005930" data-mk="kr" data-sector="반도체/AI" data-pick="0" data-i="0" title="반도체/AI">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성전자</b><em class="sym">005930</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005930/" aria-label="삼성전자 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="005930" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="005930" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row pk mk-kr" data-key="000660" data-sym="KRX:000660" data-mk="kr" data-sector="반도체/AI" data-pick="1" data-i="1" title="반도체/AI · ⭐ HBM 대장 · 낙폭과대 추세전환">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">SK하이닉스</b><em class="sym">000660</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000660/" aria-label="SK하이닉스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000660" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000660" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="402340" data-sym="KRX:402340" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="2" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">SK스퀘어</b><em class="sym">402340</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-402340/" aria-label="SK스퀘어 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="402340" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="402340" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="373220" data-sym="KRX:373220" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="3" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG에너지솔루션</b><em class="sym">373220</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-373220/" aria-label="LG에너지솔루션 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="373220" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="373220" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="009150" data-sym="KRX:009150" data-mk="kr" data-sector="반도체/AI" data-pick="0" data-i="4" title="반도체/AI">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성전기</b><em class="sym">009150</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009150/" aria-label="삼성전기 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="009150" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="009150" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="207940" data-sym="KRX:207940" data-mk="kr" data-sector="바이오" data-pick="0" data-i="5" title="바이오">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성바이오로직스</b><em class="sym">207940</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-207940/" aria-label="삼성바이오로직스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="207940" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="207940" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="005380" data-sym="KRX:005380" data-mk="kr" data-sector="자동차/로봇" data-pick="0" data-i="6" title="자동차/로봇">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">현대차</b><em class="sym">005380</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005380/" aria-label="현대차 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="005380" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="005380" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="068270" data-sym="KRX:068270" data-mk="kr" data-sector="바이오" data-pick="0" data-i="7" title="바이오">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">셀트리온</b><em class="sym">068270</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-068270/" aria-label="셀트리온 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="068270" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="068270" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="105560" data-sym="KRX:105560" data-mk="kr" data-sector="금융" data-pick="0" data-i="8" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">KB금융</b><em class="sym">105560</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-105560/" aria-label="KB금융 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="105560" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="105560" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="032830" data-sym="KRX:032830" data-mk="kr" data-sector="금융" data-pick="0" data-i="9" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성생명</b><em class="sym">032830</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-032830/" aria-label="삼성생명 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="032830" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="032830" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="028260" data-sym="KRX:028260" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="10" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성물산</b><em class="sym">028260</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-028260/" aria-label="삼성물산 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="028260" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="028260" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="006400" data-sym="KRX:006400" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="11" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성SDI</b><em class="sym">006400</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006400/" aria-label="삼성SDI 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="006400" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="006400" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000270" data-sym="KRX:000270" data-mk="kr" data-sector="자동차/로봇" data-pick="0" data-i="12" title="자동차/로봇">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">기아</b><em class="sym">000270</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000270/" aria-label="기아 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000270" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000270" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="055550" data-sym="KRX:055550" data-mk="kr" data-sector="금융" data-pick="0" data-i="13" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">신한지주</b><em class="sym">055550</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-055550/" aria-label="신한지주 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="055550" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="055550" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="012450" data-sym="KRX:012450" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="14" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한화에어로스페이스</b><em class="sym">012450</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-012450/" aria-label="한화에어로스페이스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="012450" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="012450" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="012330" data-sym="KRX:012330" data-mk="kr" data-sector="자동차/로봇" data-pick="0" data-i="15" title="자동차/로봇">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">현대모비스</b><em class="sym">012330</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-012330/" aria-label="현대모비스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="012330" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="012330" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="034020" data-sym="KRX:034020" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="16" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">두산에너빌리티</b><em class="sym">034020</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-034020/" aria-label="두산에너빌리티 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="034020" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="034020" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="034730" data-sym="KRX:034730" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="17" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">SK</b><em class="sym">034730</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-034730/" aria-label="SK 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="034730" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="034730" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="329180" data-sym="KRX:329180" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="18" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">HD현대중공업</b><em class="sym">329180</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-329180/" aria-label="HD현대중공업 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="329180" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="329180" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="086790" data-sym="KRX:086790" data-mk="kr" data-sector="금융" data-pick="0" data-i="19" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">하나금융지주</b><em class="sym">086790</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-086790/" aria-label="하나금융지주 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="086790" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="086790" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="066570" data-sym="KRX:066570" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="20" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG전자</b><em class="sym">066570</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-066570/" aria-label="LG전자 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="066570" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="066570" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="035420" data-sym="KRX:035420" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="21" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">NAVER</b><em class="sym">035420</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-035420/" aria-label="NAVER 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="035420" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="035420" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="010120" data-sym="KRX:010120" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="22" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LS ELECTRIC</b><em class="sym">010120</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010120/" aria-label="LS ELECTRIC 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="010120" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="010120" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="011200" data-sym="KRX:011200" data-mk="kr" data-sector="운송/레저" data-pick="0" data-i="23" title="운송/레저">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">HMM</b><em class="sym">011200</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-011200/" aria-label="HMM 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="011200" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="011200" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="316140" data-sym="KRX:316140" data-mk="kr" data-sector="금융" data-pick="0" data-i="24" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">우리금융지주</b><em class="sym">316140</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-316140/" aria-label="우리금융지주 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="316140" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="316140" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="018260" data-sym="KRX:018260" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="25" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성에스디에스</b><em class="sym">018260</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-018260/" aria-label="삼성에스디에스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="018260" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="018260" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="005490" data-sym="KRX:005490" data-mk="kr" data-sector="철강/소재" data-pick="0" data-i="26" title="철강/소재">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">POSCO홀딩스</b><em class="sym">005490</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005490/" aria-label="POSCO홀딩스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="005490" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="005490" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000810" data-sym="KRX:000810" data-mk="kr" data-sector="금융" data-pick="0" data-i="27" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성화재</b><em class="sym">000810</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000810/" aria-label="삼성화재 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000810" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000810" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="298040" data-sym="KRX:298040" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="28" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">효성중공업</b><em class="sym">298040</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-298040/" aria-label="효성중공업 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="298040" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="298040" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="051910" data-sym="KRX:051910" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="29" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG화학</b><em class="sym">051910</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-051910/" aria-label="LG화학 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="051910" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="051910" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="010130" data-sym="KRX:010130" data-mk="kr" data-sector="철강/소재" data-pick="0" data-i="30" title="철강/소재">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">고려아연</b><em class="sym">010130</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010130/" aria-label="고려아연 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="010130" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="010130" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="138040" data-sym="KRX:138040" data-mk="kr" data-sector="금융" data-pick="0" data-i="31" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">메리츠금융지주</b><em class="sym">138040</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-138040/" aria-label="메리츠금융지주 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="138040" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="138040" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="267260" data-sym="KRX:267260" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="32" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">HD현대일렉트릭</b><em class="sym">267260</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-267260/" aria-label="HD현대일렉트릭 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="267260" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="267260" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="009540" data-sym="KRX:009540" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="33" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">HD한국조선해양</b><em class="sym">009540</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009540/" aria-label="HD한국조선해양 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="009540" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="009540" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="015760" data-sym="KRX:015760" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="34" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한국전력</b><em class="sym">015760</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-015760/" aria-label="한국전력 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="015760" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="015760" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="033780" data-sym="KRX:033780" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="35" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">KT&amp;G</b><em class="sym">033780</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-033780/" aria-label="KT&amp;G 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="033780" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="033780" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="003670" data-sym="KRX:003670" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="36" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">포스코퓨처엠</b><em class="sym">003670</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003670/" aria-label="포스코퓨처엠 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="003670" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="003670" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row pk mk-kr" data-key="042700" data-sym="KRX:042700" data-mk="kr" data-sector="반도체/AI" data-pick="1" data-i="37" title="반도체/AI · ⭐ HBM 본딩 장비 · 낙폭과대 추세전환">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한미반도체</b><em class="sym">042700</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-042700/" aria-label="한미반도체 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="042700" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="042700" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="086280" data-sym="KRX:086280" data-mk="kr" data-sector="운송/레저" data-pick="0" data-i="38" title="운송/레저">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">현대글로비스</b><em class="sym">086280</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-086280/" aria-label="현대글로비스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="086280" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="086280" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="042660" data-sym="KRX:042660" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="39" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한화오션</b><em class="sym">042660</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-042660/" aria-label="한화오션 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="042660" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="042660" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="017670" data-sym="KRX:017670" data-mk="kr" data-sector="통신" data-pick="0" data-i="40" title="통신">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">SK텔레콤</b><em class="sym">017670</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-017670/" aria-label="SK텔레콤 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="017670" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="017670" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="096770" data-sym="KRX:096770" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="41" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">SK이노베이션</b><em class="sym">096770</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-096770/" aria-label="SK이노베이션 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="096770" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="096770" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="003550" data-sym="KRX:003550" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="42" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG</b><em class="sym">003550</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003550/" aria-label="LG 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="003550" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="003550" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="024110" data-sym="KRX:024110" data-mk="kr" data-sector="금융" data-pick="0" data-i="43" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">기업은행</b><em class="sym">024110</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-024110/" aria-label="기업은행 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="024110" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="024110" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="010140" data-sym="KRX:010140" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="44" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성중공업</b><em class="sym">010140</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010140/" aria-label="삼성중공업 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="010140" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="010140" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="035720" data-sym="KRX:035720" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="45" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">카카오</b><em class="sym">035720</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-035720/" aria-label="카카오 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="035720" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="035720" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="272210" data-sym="KRX:272210" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="46" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한화시스템</b><em class="sym">272210</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-272210/" aria-label="한화시스템 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="272210" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="272210" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="028050" data-sym="KRX:028050" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="47" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성E&amp;A</b><em class="sym">028050</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-028050/" aria-label="삼성E&amp;A 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="028050" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="028050" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="180640" data-sym="KRX:180640" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="48" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한진칼</b><em class="sym">180640</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-180640/" aria-label="한진칼 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="180640" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="180640" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="003490" data-sym="KRX:003490" data-mk="kr" data-sector="운송/레저" data-pick="0" data-i="49" title="운송/레저">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">대한항공</b><em class="sym">003490</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003490/" aria-label="대한항공 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="003490" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="003490" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="307950" data-sym="KRX:307950" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="50" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">현대오토에버</b><em class="sym">307950</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-307950/" aria-label="현대오토에버 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="307950" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="307950" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="030200" data-sym="KRX:030200" data-mk="kr" data-sector="통신" data-pick="0" data-i="51" title="통신">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">KT</b><em class="sym">030200</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-030200/" aria-label="KT 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="030200" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="030200" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="278470" data-sym="KRX:278470" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="52" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">에이피알</b><em class="sym">278470</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-278470/" aria-label="에이피알 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="278470" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="278470" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="006800" data-sym="KRX:006800" data-mk="kr" data-sector="금융" data-pick="0" data-i="53" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">미래에셋증권</b><em class="sym">006800</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006800/" aria-label="미래에셋증권 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="006800" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="006800" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="267250" data-sym="KRX:267250" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="54" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">HD현대</b><em class="sym">267250</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-267250/" aria-label="HD현대 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="267250" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="267250" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="010950" data-sym="KRX:010950" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="55" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">S-Oil</b><em class="sym">010950</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010950/" aria-label="S-Oil 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="010950" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="010950" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="323410" data-sym="KRX:323410" data-mk="kr" data-sector="금융" data-pick="0" data-i="56" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">카카오뱅크</b><em class="sym">323410</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-323410/" aria-label="카카오뱅크 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="323410" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="323410" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="047810" data-sym="KRX:047810" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="57" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한국항공우주</b><em class="sym">047810</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047810/" aria-label="한국항공우주 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="047810" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="047810" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="005940" data-sym="KRX:005940" data-mk="kr" data-sector="금융" data-pick="0" data-i="58" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">NH투자증권</b><em class="sym">005940</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005940/" aria-label="NH투자증권 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="005940" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="005940" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="443060" data-sym="KRX:443060" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="59" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">HD현대마린솔루션</b><em class="sym">443060</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-443060/" aria-label="HD현대마린솔루션 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="443060" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="443060" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="064400" data-sym="KRX:064400" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="60" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG씨엔에스</b><em class="sym">064400</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-064400/" aria-label="LG씨엔에스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="064400" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="064400" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="0126Z0" data-sym="KRX:0126Z0" data-mk="kr" data-sector="바이오" data-pick="0" data-i="61" title="바이오">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성에피스홀딩스</b><em class="sym">0126Z0</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-0126Z0/" aria-label="삼성에피스홀딩스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="0126Z0" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="0126Z0" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="003230" data-sym="KRX:003230" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="62" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼양식품</b><em class="sym">003230</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003230/" aria-label="삼양식품 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="003230" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="003230" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="079550" data-sym="KRX:079550" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="63" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LIG디펜스앤에어로스페이스</b><em class="sym">079550</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-079550/" aria-label="LIG디펜스앤에어로스페이스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="079550" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="079550" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000150" data-sym="KRX:000150" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="64" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">두산</b><em class="sym">000150</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000150/" aria-label="두산 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000150" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000150" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="005830" data-sym="KRX:005830" data-mk="kr" data-sector="금융" data-pick="0" data-i="65" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">DB손해보험</b><em class="sym">005830</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005830/" aria-label="DB손해보험 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="005830" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="005830" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="259960" data-sym="KRX:259960" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="66" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">크래프톤</b><em class="sym">259960</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-259960/" aria-label="크래프톤 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="259960" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="259960" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="090430" data-sym="KRX:090430" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="67" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">아모레퍼시픽</b><em class="sym">090430</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-090430/" aria-label="아모레퍼시픽 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="090430" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="090430" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000720" data-sym="KRX:000720" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="68" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">현대건설</b><em class="sym">000720</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000720/" aria-label="현대건설 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000720" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000720" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="047050" data-sym="KRX:047050" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="69" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">포스코인터내셔널</b><em class="sym">047050</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047050/" aria-label="포스코인터내셔널 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="047050" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="047050" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="161390" data-sym="KRX:161390" data-mk="kr" data-sector="자동차/로봇" data-pick="0" data-i="70" title="자동차/로봇">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한국타이어앤테크놀로지</b><em class="sym">161390</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-161390/" aria-label="한국타이어앤테크놀로지 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="161390" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="161390" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="071050" data-sym="KRX:071050" data-mk="kr" data-sector="금융" data-pick="0" data-i="71" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한국금융지주</b><em class="sym">071050</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-071050/" aria-label="한국금융지주 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="071050" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="071050" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="352820" data-sym="KRX:352820" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="72" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">하이브</b><em class="sym">352820</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-352820/" aria-label="하이브 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="352820" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="352820" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="064350" data-sym="KRX:064350" data-mk="kr" data-sector="방산/조선" data-pick="0" data-i="73" title="방산/조선">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">현대로템</b><em class="sym">064350</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-064350/" aria-label="현대로템 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="064350" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="064350" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="011070" data-sym="KRX:011070" data-mk="kr" data-sector="반도체/AI" data-pick="0" data-i="74" title="반도체/AI">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG이노텍</b><em class="sym">011070</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-011070/" aria-label="LG이노텍 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="011070" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="011070" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000500" data-sym="KRX:000500" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="75" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">가온전선</b><em class="sym">000500</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000500/" aria-label="가온전선 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000500" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000500" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="078930" data-sym="KRX:078930" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="76" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">GS</b><em class="sym">078930</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-078930/" aria-label="GS 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="078930" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="078930" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="021240" data-sym="KRX:021240" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="77" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">코웨이</b><em class="sym">021240</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-021240/" aria-label="코웨이 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="021240" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="021240" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="016360" data-sym="KRX:016360" data-mk="kr" data-sector="금융" data-pick="0" data-i="78" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성증권</b><em class="sym">016360</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-016360/" aria-label="삼성증권 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="016360" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="016360" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="326030" data-sym="KRX:326030" data-mk="kr" data-sector="바이오" data-pick="0" data-i="79" title="바이오">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">SK바이오팜</b><em class="sym">326030</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-326030/" aria-label="SK바이오팜 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="326030" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="326030" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="032640" data-sym="KRX:032640" data-mk="kr" data-sector="통신" data-pick="0" data-i="80" title="통신">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LG유플러스</b><em class="sym">032640</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-032640/" aria-label="LG유플러스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="032640" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="032640" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="006260" data-sym="KRX:006260" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="81" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">LS</b><em class="sym">006260</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006260/" aria-label="LS 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="006260" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="006260" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="039490" data-sym="KRX:039490" data-mk="kr" data-sector="금융" data-pick="0" data-i="82" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">키움증권</b><em class="sym">039490</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-039490/" aria-label="키움증권 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="039490" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="039490" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="128940" data-sym="KRX:128940" data-mk="kr" data-sector="바이오" data-pick="0" data-i="83" title="바이오">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한미약품</b><em class="sym">128940</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-128940/" aria-label="한미약품 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="128940" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="128940" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="007660" data-sym="KRX:007660" data-mk="kr" data-sector="반도체/AI" data-pick="0" data-i="84" title="반도체/AI">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">이수페타시스</b><em class="sym">007660</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-007660/" aria-label="이수페타시스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="007660" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="007660" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000100" data-sym="KRX:000100" data-mk="kr" data-sector="바이오" data-pick="0" data-i="85" title="바이오">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">유한양행</b><em class="sym">000100</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000100/" aria-label="유한양행 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000100" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000100" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="009830" data-sym="KRX:009830" data-mk="kr" data-sector="화학/2차전지" data-pick="0" data-i="86" title="화학/2차전지">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한화솔루션</b><em class="sym">009830</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009830/" aria-label="한화솔루션 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="009830" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="009830" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="377300" data-sym="KRX:377300" data-mk="kr" data-sector="플랫폼/게임" data-pick="0" data-i="87" title="플랫폼/게임">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">카카오페이</b><em class="sym">377300</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-377300/" aria-label="카카오페이 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="377300" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="377300" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="271560" data-sym="KRX:271560" data-mk="kr" data-sector="소비/유통" data-pick="0" data-i="88" title="소비/유통">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">오리온</b><em class="sym">271560</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-271560/" aria-label="오리온 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="271560" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="271560" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="088980" data-sym="KRX:088980" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="89" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">맥쿼리인프라</b><em class="sym">088980</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-088980/" aria-label="맥쿼리인프라 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="088980" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="088980" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="241560" data-sym="KRX:241560" data-mk="kr" data-sector="자동차/로봇" data-pick="0" data-i="90" title="자동차/로봇">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">두산밥캣</b><em class="sym">241560</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-241560/" aria-label="두산밥캣 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="241560" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="241560" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="047040" data-sym="KRX:047040" data-mk="kr" data-sector="전력/인프라" data-pick="0" data-i="91" title="전력/인프라">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">대우건설</b><em class="sym">047040</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047040/" aria-label="대우건설 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="047040" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="047040" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="029780" data-sym="KRX:029780" data-mk="kr" data-sector="금융" data-pick="0" data-i="92" title="금융">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">삼성카드</b><em class="sym">029780</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-029780/" aria-label="삼성카드 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="029780" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="029780" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row mk-kr" data-key="000880" data-sym="KRX:000880" data-mk="kr" data-sector="지주/기타" data-pick="0" data-i="93" title="지주/기타">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">한화</b><em class="sym">000880</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <button class="ch alt" type="button" aria-label="트레이딩뷰 티커 복사">↗</button>
+        <button class="nb" type="button" data-key="000880" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000880" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row pk mk-kr" data-key="353200" data-sym="KRX:353200" data-mk="kr" data-sector="반도체/AI" data-pick="1" data-i="94" title="반도체/AI · ⭐ 기판·PCB · AI 서버 수혜">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">대덕전자</b><em class="sym">353200</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-353200/" aria-label="대덕전자 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="353200" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="353200" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row pk mk-kr" data-key="454910" data-sym="KRX:454910" data-mk="kr" data-sector="자동차/로봇" data-pick="1" data-i="95" title="자동차/로봇 · ⭐ 협동로봇 · 낙폭과대">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">두산로보틱스</b><em class="sym">454910</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-454910/" aria-label="두산로보틱스 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="454910" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="454910" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+    <div class="row pk mk-kr" data-key="000990" data-sym="KRX:000990" data-mk="kr" data-sector="반도체/AI" data-pick="1" data-i="96" title="반도체/AI · ⭐ 파운드리 · 낙폭과대">
+      <div class="lnk">
+        <span class="l1">
+          <b class="nm">DB하이텍</b><em class="sym">000990</em><span class="px none">불러오는 중</span><span class="chg">–</span>
+        </span>
+        <span class="l2">
+          <span class="cap">시총 –</span><span class="turn">–</span><span class="tch n">–</span><span class="rsi"></span><span class="bar"><i></i></span>
+        </span>
+        <span class="wmeta hide"><span class="wt"></span></span>
+      </div>
+      <span class="acts">
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000990/" aria-label="DB하이텍 트레이딩뷰 차트">↗</a>
+        <button class="nb" type="button" data-key="000990" aria-label="뉴스">🔥</button>
+        <button class="st" type="button" data-key="000990" aria-label="관심종목">☆</button>
+      </span>
+    </div>
+  </div>
+
+  <button class="more hide" type="button" id="moreBtn">더 보기</button>
+
+  <div id="watchEmpty" class="empty hide">아직 담은 종목이 없어요.<br>코스피 전체 탭에서 <b>☆</b>를 눌러 보세요.</div>
+
+  <div id="extraWrap" class="hide">
+    <div class="sep">코스피 밖에서 직접 넣은 종목</div>
+    <div id="extra"></div>
+    <p class="note">이 미니앱은 코스피 보통주 전용이에요. 코스피 목록에 없는 종목은 시세가 안 올 수 있으니 <b>빼기</b>로 정리해 주세요.</p>
+  </div>
+
+  <p class="foot" id="foot">시세는 <b>네이버 증권 국내 주식</b>(코스피 보통주 전체 830종목, 우선주·ETF 제외) 값이고, <b>테크니컬즈 등급(강력매수~강력매도)과 RSI(14)</b>는 <b>트레이딩뷰 스캐너 API</b>(Recommend.All 기준, 5분 캐시)에서 받아옵니다. 각 줄의 <b>시총 #N</b>은 코스피 보통주 안에서의 시가총액 순위예요. 줄 왼쪽에는 종목명·코드·현재가·등락률, 아래 줄에는 시총 순위·시가총액·거래대금·테크니컬 등급·RSI·고저 위치 막대를 보여 주고, 오른쪽 <b>↗</b>는 트레이딩뷰로 이어집니다. 시총 상위 96종목은 그 종목의 트레이딩뷰 페이지(차트가 위에, 지표 요약이 아래에 있어요)로 바로 가고, <b>나머지 734종목은 ↗ 를 누르면 티커(KRX:종목코드)가 복사되면서 시트가 열려요</b> — 복사된 티커를 트레이딩뷰 검색창에 붙여넣으면 그 종목 차트가 떠요. 미니앱 한 페이지에서 열 수 있는 주소가 100개까지라 96종목만 바로 링크를 걸고 나머지 종목은 티커 복사 한 주소를 함께 씁니다. <b>🔥 뉴스</b>·<b>☆ 관심</b>은 모든 종목이 됩니다. 검색창에 종목명이나 코드를 넣으면 전체 830종목에서 바로 찾고, <b>더 보기</b>로 100종목씩 내려갑니다. <b>🟩 히트맵</b>은 지금 고른 산업군의 종목을 섹터별 모자이크로 보여 주고, 타일 크기는 시가총액, 색은 등락률(빨강 상승·파랑 하락)입니다. 표시가는 조회 시점 값이며 투자 판단의 근거가 되지 않습니다. 각 줄의 <b>🔥 뉴스</b>는 그 종목의 최신 기사를 네이버 증권·구글 뉴스에서 모아 제목·언론사·시각·요약으로 보여 줍니다(8분 캐시).</p>
+
+  <!-- 매매일지 -->
+  <section id="view-log" class="hide">
+    <div class="form">
+      <div class="fgrid">
+        <div><label>날짜</label><input type="date" id="lDate"></div>
+        <div><label>구분</label>
+          <select id="lSide">
+            <option value="매수">매수</option>
+            <option value="매도">매도</option>
+            <option value="적립">적립</option>
+          </select>
+        </div>
+        <div><label>종목</label><input type="text" id="lSym" placeholder="예: 삼성전자"></div>
+        <div><label>금액 / 단가</label><input type="text" id="lAmt" placeholder="예: 100만원 / 180,800"></div>
+        <div class="full"><label>근거 · 복기</label><input type="text" id="lMemo" placeholder="진입 이유나 결과 메모"></div>
+        <div class="full"><button class="btn" type="button" id="addLogBtn">일지 저장</button></div>
+      </div>
+    </div>
+    <div class="meta"><span id="logMeta">기록 0건</span></div>
+    <div id="logList"></div>
+  </section>
+
+  <a class="ask-link" href="prompt:코스피 전체 미니앱에서 오늘 코스피 흐름이랑 내 관심종목 정리해줘">호비서에게 코스피·관심종목 정리 물어보기 →</a>
+</div>
+
+<!-- ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ── -->
+<div class="sheet-wrap hide" id="tvSheet" role="dialog" aria-modal="true" aria-labelledby="tName">
+  <div class="sheet-bg" data-t-close="1"></div>
+  <section class="sheet">
+    <div class="sheet-grip"></div>
+    <header class="sheet-top">
+      <div class="sheet-who">
+        <span class="sheet-kicker">📈 KOSPI · TradingView</span>
+        <h2 id="tName">종목</h2>
+        <span class="sheet-sub" id="tSub">–</span>
+      </div>
+      <button class="sheet-x" type="button" id="tClose" aria-label="닫기">✕</button>
+    </header>
+    <div class="sheet-body">
+      <div class="tvtick mono" id="tTick">KRX:–</div>
+      <div class="tvstat" id="tStat">티커를 복사하는 중…</div>
+      <ol class="tvhow">
+        <li><b>트레이딩뷰 열기</b>를 눌러 차트 화면을 열고,</li>
+        <li>검색창(🔍)에 붙여넣으면 <b>이 종목 차트</b>가 바로 떠요.</li>
+        <li>붙여넣을 게 없으면 위 티커를 <b>길게 눌러 복사</b>하세요.</li>
+      </ol>
+      <p class="tvwho">차트·테크니컬즈는 트레이딩뷰 KRX(코스피) 기준이에요.</p>
+    </div>
+    <footer class="sheet-foot">
+      <div class="shlinks">
+        <button class="shl alt" type="button" id="tCopy">티커 복사</button>
+        <a class="shl tv-open" href="https://kr.tradingview.com/chart/">트레이딩뷰 열기 ↗</a>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<!-- 종목별 HOT 뉴스 바텀시트 (줄 오른쪽 🔥 버튼이 연다) -->
+<div class="sheet-wrap hide" id="newsSheet" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+  <div class="sheet-bg" data-news-close="1"></div>
+  <section class="sheet">
+    <div class="sheet-grip"></div>
+    <header class="sheet-top">
+      <div class="sheet-who">
+        <span class="sheet-kicker">🔥 Hot News</span>
+        <h2 id="newsTitle">뉴스</h2>
+        <span class="sheet-sub" id="newsSub"></span>
+      </div>
+      <button class="sheet-x" type="button" id="newsClose" aria-label="뉴스 닫기">✕</button>
+    </header>
+    <div class="sheet-body" id="newsBody"></div>
+    <footer class="sheet-foot">
+      <a class="sheet-ask" href="prompt:코스피 전체 미니앱에서 방금 본 종목의 최신 뉴스 정리랑 원문 링크 보내줘">호비서에게 원문 링크 요청 →</a>
+    </footer>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(s){ return document.querySelector(s); };
+var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+var MKBADGE = { kr:'🇰🇷 코스피' };
+/* 트뷰 스캐너 Recommend.All(-1~1) 등급 — 0 강력매도 … 4 강력매수 */
+var TGRADE = [
+  { t:'강력매도', c:'ss' }, { t:'매도', c:'s' }, { t:'보합', c:'n' },
+  { t:'매수', c:'b' }, { t:'강력매수', c:'sb' }
+];
+
+var SECTORS = [];     // 서버가 준 산업군 이름
+var U = [];           // [{c,n,s,r,pk}] — 시총 순서, r = 코스피 시총 순위
+var UM = {};          // 코드 → 종목
+var Q = {};           // 코드 → {p,ch,hi,lo,vol,turn,mcap,ta,rsi,g,st}
+var EX = {};          // 유니버스 밖 관심종목 시세
+var AT = null;
+var VIEW = 'market';
+var MODE = 'list';    // list / heat
+var SEC = [];         // 선택된 산업군 (빈 배열 = 전체, '__pick__' 포함 가능 · 그룹 내 OR)
+var CHG = [];         // 등락 필터 (up/down/surge/drop · 그룹 내 OR)
+var TECH = [];        // 테크니컬 신호 필터 (buy/neutral/sell · 그룹 내 OR)
+var TURN = [];        // 거래대금 필터
+var MCAP = [];        // 시총 필터
+var CHG_DEFS = [['up','📈 상승(>0%)'],['down','📉 하락(<0%)'],['surge','🔥 급등(+5%↑)'],['drop','💧 낙폭(-3%↓)']];
+var TECH_DEFS = [['buy','🟢 매수(BUY/STRONG_BUY)'],['neutral','⚪ 중립(NEUTRAL)'],['sell','🔴 매도(SELL/STRONG_SELL)']];
+var TURN_DEFS = [['t10','💰 10억↑'],['t100','💰 100억↑'],['t1000','💰 1,000억↑']];
+var MCAP_DEFS = [['big','🏢 대형(10조↑)'],['mid','🏢 중형(1~10조)'],['small','🏢 소형(1조↓)']];
+var SORT = 'rate';
+var DIR = -1;         // -1 내림, 1 오름
+var SORTS = [{k:'rate', d:-1}];
+var SEARCH = '';
+var PAGE = 100;       // 한 번에 그리는 종목 수(더 보기로 100씩 늘린다)
+var LIMIT = 100;
+var busy = false;
+var lastBeat = 0;
+var BEAT_OK = null;
+var HEAT_SEL = null;
+var STATIC = {};      // 파일에 링크(↗)가 들어 있는 상위 종목의 줄
+var DYN = {};         // 나머지 종목의 줄 (링크 없음)
+var ASKED = {};       // 시세를 한 번 물어본 코드 — 없는 종목으로 계속 묻지 않게
+
+/* ── 저장값 ── */
+function todayStr(){
+  var d = new Date();
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+}
+function listByPrefix(prefix){
+  var out = [];
+  for (var i = 0; i < localStorage.length; i++){
+    var k = localStorage.key(i);
+    if (k && k.indexOf(prefix) === 0){
+      try { var o = JSON.parse(localStorage.getItem(k)); if (o) out.push(o); } catch(e){}
+    }
+  }
+  return out;
+}
+function watches(){ return listByPrefix('fin_watch_'); }
+function logs(){ return listByPrefix('fin_log_'); }
+function watchOf(key){
+  var ws = watches();
+  for (var i = 0; i < ws.length; i++){
+    if (String(ws[i].sym || '').toUpperCase() === String(key).toUpperCase()) return ws[i];
+  }
+  return null;
+}
+function watchSet(){
+  var ws = watches(), set = {};
+  for (var i = 0; i < ws.length; i++) set[String(ws[i].sym || '').toUpperCase()] = 1;
+  return set;
+}
+function resolveInput(sym){
+  var up = String(sym || '').toUpperCase().replace(/\s+/g,'').trim();
+  if (!up) return null;
+  var i;
+  if (UM[up]) return UM[up];
+  for (i = 0; i < U.length; i++){
+    var nm = String(U[i].n || '').toUpperCase().replace(/\s+/g,'');
+    if (nm === up) return U[i];
+  }
+  for (i = 0; i < U.length; i++){
+    var nm2 = String(U[i].n || '').toUpperCase().replace(/\s+/g,'');
+    if (nm2 && nm2.indexOf(up) >= 0) return U[i];
+  }
+  return null;
+}
+
+/* ── 숫자 표기 ── */
+function nf(v, dec){
+  if (v == null || isNaN(v)) return '–';
+  var neg = v < 0;
+  var s = Math.abs(v).toFixed(dec == null ? 0 : dec);
+  var parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + parts.join('.');
+}
+function trimNum(v, dec){
+  var s = Math.abs(v).toFixed(dec);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return (v < 0 ? '-' : '') + s;
+}
+function priceDec(v){
+  var a = Math.abs(v);
+  if (a >= 1) return 2;
+  if (a >= 0.1) return 3;
+  if (a >= 0.01) return 4;
+  return 6;
+}
+function fmtPriceNum(v, cur){
+  if (v == null || isNaN(v)) return '–';
+  if (cur === 'KRW') return Math.abs(v) >= 10 ? nf(v, 0) : trimNum(v, priceDec(v));
+  var d = priceDec(v);
+  if (d >= 4) return trimNum(v, d);
+  return nf(v, d);
+}
+function fmtTurn(t, cur){
+  if (t == null || isNaN(t)) return '–';
+  if (cur === 'KRW'){
+    if (t >= 1e4) return trimNum(t/1e4, 2) + '조원';
+    if (t >= 1) return nf(t, 0) + '억원';
+    return '1억 미만';
+  }
+  if (t >= 1e9) return '$' + trimNum(t/1e9, 2) + 'B';
+  if (t >= 1e6) return '$' + trimNum(t/1e6, 1) + 'M';
+  if (t >= 1e3) return '$' + trimNum(t/1e3, 1) + 'K';
+  return '$' + nf(t, 0);
+}
+function fmtCap(v, cur){
+  if (v == null || isNaN(v)) return '';
+  if (cur === 'KRW'){
+    if (v >= 1e4) return nf(v/1e4, 0) + '조';
+    if (v >= 1) return nf(v, 0) + '억';
+    return nf(v * 100, 0) + '만';
+  }
+  if (v >= 1e12) return '$' + trimNum(v/1e12, 2) + 'T';
+  if (v >= 1e9)  return '$' + trimNum(v/1e9, 1) + 'B';
+  if (v >= 1e6)  return '$' + trimNum(v/1e6, 1) + 'M';
+  return '$' + nf(v, 0);
+}
+function fmtVol(v){
+  if (v == null || isNaN(v)) return '';
+  if (v >= 1e8) return trimNum(v/1e8, 2) + '억주';
+  if (v >= 1e4) return trimNum(v/1e4, 0) + '만주';
+  return nf(v, 0) + '주';
+}
+function hhmm(iso){
+  if (!iso) return '--:--';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '--:--';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function chgClass(p){ return p == null || isNaN(p) ? 'flat' : (p > 0 ? 'up' : (p < 0 ? 'down' : 'flat')); }
+function chgText(p, arrow){
+  if (p == null || isNaN(p)) return '–';
+  var a = p > 0 ? '▲' : (p < 0 ? '▼' : '·');
+  var num = Math.abs(p).toFixed(2) + '%';
+  return (arrow === false ? '' : a + ' ') + num;
+}
+
+/* ── 데이터 받기 ── */
+function mergeQ(src){
+  if (!src) return;
+  for (var k in src){
+    if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+    var a = src[k];
+    if (!a) continue;
+    Q[k] = { p:a[0], ch:a[1], hi:a[2], lo:a[3], vol:a[4], turn:a[5], mcap:a[6],
+             ta:a[7], rsi:a[8], g:a[9], st:a[10] };
+  }
+}
+function mergeExtras(src){
+  if (!src) return;
+  for (var k in src){
+    if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+    EX[k] = src[k];
+  }
+}
+function mergeUniverse(list){
+  /* 부분 목록(/api/stocks·/api/prices)은 이름·산업군만 채우고 순서는 건드리지 않는다 */
+  for (var i = 0; i < list.length; i++){
+    var row = list[i], code = row[0];
+    var e = UM[code];
+    if (!e){ e = { c:code, n:row[1], s:SECTORS[row[2]] || '', r:U.length + i + 1, pk:false }; UM[code] = e; }
+    else { e.n = row[1]; e.s = SECTORS[row[2]] || e.s; }
+  }
+}
+function applyUniverse(list){
+  var next = [], i, e, code;
+  for (i = 0; i < list.length; i++){
+    var row = list[i];
+    code = row[0];
+    e = UM[code];
+    if (!e){ e = { c:code, n:row[1], s:SECTORS[row[2]] || '', r:i+1, pk:false }; UM[code] = e; }
+    else { e.n = row[1]; e.s = SECTORS[row[2]] || e.s; e.r = i+1; }
+    next.push(e);
+  }
+  if (next.length) U = next;
+}
+function ingest(d){
+  if (!d) return;
+  if (d.s && d.s.length) SECTORS = d.s;
+  if (d.u && d.u.length){
+    if (d.full) applyUniverse(d.u); else mergeUniverse(d.u);
+  }
+  if (d.pick){
+    for (var i = 0; i < d.pick.length; i++){
+      var pe = UM[d.pick[i]];
+      if (pe) pe.pk = true;
+    }
+  }
+  if (d.q) mergeQ(d.q);
+  if (d.x) mergeExtras(d.x);
+  if (d.at) AT = d.at;
+  if (d.u && d.u.length) renderSectors();
+}
+(function seedData(){
+  try { ingest(window.initialData); } catch(e){}
+})();
+
+/* ── 줄 만들기 ── */
+function refs(el){
+  if (el.__rf) return el.__rf;
+  el.__rf = {
+    nm: el.querySelector('.nm'), sym: el.querySelector('.sym'),
+    px: el.querySelector('.px'), chg: el.querySelector('.chg'),
+    cap: el.querySelector('.cap'), turn: el.querySelector('.turn'),
+    tch: el.querySelector('.tch'), rsi: el.querySelector('.rsi'),
+    bar: el.querySelector('.bar i'), st: el.querySelector('.st'),
+    wm: el.querySelector('.wmeta'), wt: el.querySelector('.wt')
+  };
+  return el.__rf;
+}
+function buildRow(st){
+  var el = document.createElement('div');
+  el.className = 'row mk-kr' + (st.pk ? ' pk' : '');
+  el.setAttribute('data-key', st.c);
+  el.setAttribute('data-sector', st.s || '');
+  el.title = (st.s || '') + ' · 시총 ' + st.r + '위';
+
+  var lnk = document.createElement('div');
+  lnk.className = 'lnk';
+  var l1 = document.createElement('span');
+  l1.className = 'l1';
+  var nm = document.createElement('b');
+  nm.className = 'nm';
+  nm.textContent = st.n;
+  var sym = document.createElement('em');
+  sym.className = 'sym';
+  sym.textContent = st.c;
+  var px = document.createElement('span');
+  px.className = 'px none';
+  px.textContent = '불러오는 중';
+  var chg = document.createElement('span');
+  chg.className = 'chg';
+  chg.textContent = '–';
+  l1.appendChild(nm); l1.appendChild(sym); l1.appendChild(px); l1.appendChild(chg);
+
+  var l2 = document.createElement('span');
+  l2.className = 'l2';
+  var cap = document.createElement('span');
+  cap.className = 'cap';
+  cap.textContent = '시총 –';
+  var turn = document.createElement('span');
+  turn.className = 'turn';
+  turn.textContent = '–';
+  var tch = document.createElement('span');
+  tch.className = 'tch n';
+  tch.textContent = '–';
+  var rsi = document.createElement('span');
+  rsi.className = 'rsi';
+  var bar = document.createElement('span');
+  bar.className = 'bar';
+  var fill = document.createElement('i');
+  bar.appendChild(fill);
+  l2.appendChild(cap); l2.appendChild(turn); l2.appendChild(tch); l2.appendChild(rsi); l2.appendChild(bar);
+
+  var wm = document.createElement('span');
+  wm.className = 'wmeta hide';
+  var wt = document.createElement('span');
+  wt.className = 'wt';
+  wm.appendChild(wt);
+
+  lnk.appendChild(l1); lnk.appendChild(l2); lnk.appendChild(wm);
+
+  var acts = document.createElement('span');
+  acts.className = 'acts';
+  /* 상위 97 밖 종목 — 누르면 트뷰 티커를 복사해 주는 시트가 열린다 (정적 링크는 못 걸어도 된다) */
+  var ch = document.createElement('button');
+  ch.className = 'ch alt';
+  ch.type = 'button';
+  ch.setAttribute('aria-label', '트레이딩뷰 티커 복사');
+  ch.textContent = '↗';
+  var nb = document.createElement('button');
+  nb.className = 'nb';
+  nb.type = 'button';
+  nb.setAttribute('data-key', st.c);
+  nb.setAttribute('aria-label', '뉴스');
+  nb.textContent = '🔥';
+  var stb = document.createElement('button');
+  stb.className = 'st';
+  stb.type = 'button';
+  stb.setAttribute('data-key', st.c);
+  stb.setAttribute('aria-label', '관심종목');
+  stb.textContent = '☆';
+  acts.appendChild(ch); acts.appendChild(nb); acts.appendChild(stb);
+
+  el.appendChild(lnk);
+  el.appendChild(acts);
+  return el;
+}
+function rowFor(st){
+  var el = STATIC[st.c];
+  if (el) return el;
+  el = DYN[st.c];
+  if (!el){ el = DYN[st.c] = buildRow(st); }
+  return el;
+}
+
+/* ── 필터·검색·정렬 ── */
+function passSec(e){
+  if (!SEC.length) return true;
+  for (var i = 0; i < SEC.length; i++){
+    var s = SEC[i];
+    if (s === '__pick__'){ if (e.pk) return true; }
+    else if (e.s === s) return true;
+  }
+  return false;
+}
+function passChg(e){
+  if (!CHG.length) return true;
+  var q = Q[e.c];
+  if (!q || q.ch == null) return false;
+  var ch = q.ch;
+  for (var i = 0; i < CHG.length; i++){
+    var k = CHG[i];
+    if (k === 'up' && ch > 0) return true;
+    if (k === 'down' && ch < 0) return true;
+    if (k === 'surge' && ch >= 5) return true;
+    if (k === 'drop' && ch <= -3) return true;
+  }
+  return false;
+}
+function passTech(e){
+  if (!TECH.length) return true;
+  var q = Q[e.c];
+  if (!q || q.g == null) return false;
+  var g = q.g;
+  for (var i = 0; i < TECH.length; i++){
+    var k = TECH[i];
+    if (k === 'buy' && (g === 3 || g === 4)) return true;
+    if (k === 'neutral' && g === 2) return true;
+    if (k === 'sell' && (g === 0 || g === 1)) return true;
+  }
+  return false;
+}
+function passTurn(e){
+  if (!TURN.length) return true;
+  var q = Q[e.c];
+  if (!q || q.turn == null) return false;
+  var t = Number(q.turn);
+  for (var i = 0; i < TURN.length; i++){
+    var c = TURN[i];
+    if (c === 't10' && t >= 1e9) return true;
+    if (c === 't100' && t >= 1e10) return true;
+    if (c === 't1000' && t >= 1e11) return true;
+  }
+  return false;
+}
+function passMcap(e){
+  if (!MCAP.length) return true;
+  var q = Q[e.c];
+  if (!q || q.mcap == null) return false;
+  var m = Number(q.mcap);
+  for (var i = 0; i < MCAP.length; i++){
+    var c = MCAP[i];
+    if (c === 'big' && m >= 1e13) return true;
+    if (c === 'mid' && m >= 1e12 && m < 1e13) return true;
+    if (c === 'small' && m < 1e12) return true;
+  }
+  return false;
+}
+function condLabel(){
+  var bits = [], i;
+  for (i = 0; i < CHG.length; i++){
+    for (var a = 0; a < CHG_DEFS.length; a++){ if (CHG_DEFS[a][0] === CHG[i]){ bits.push(CHG_DEFS[a][1]); break; } }
+  }
+  for (i = 0; i < TECH.length; i++){
+    for (var b = 0; b < TECH_DEFS.length; b++){ if (TECH_DEFS[b][0] === TECH[i]){ bits.push(TECH_DEFS[b][1].split('(')[0]); break; } }
+  }
+  for (i = 0; i < TURN.length; i++){
+    for (var d = 0; d < TURN_DEFS.length; d++){ if (TURN_DEFS[d][0] === TURN[i]){ bits.push(TURN_DEFS[d][1]); break; } }
+  }
+  for (i = 0; i < MCAP.length; i++){
+    for (var f = 0; f < MCAP_DEFS.length; f++){ if (MCAP_DEFS[f][0] === MCAP[i]){ bits.push(MCAP_DEFS[f][1]); break; } }
+  }
+  return bits.join(' · ');
+}
+function listAll(){
+  var out = [], i;
+  if (VIEW === 'watch'){
+    var ws = watchSet();
+    for (i = 0; i < U.length; i++){ if (ws[String(U[i].c).toUpperCase()]) out.push(U[i]); }
+    return out;
+  }
+  for (i = 0; i < U.length; i++){
+    var e = U[i];
+    if (!passSec(e)) continue;
+    if (!passChg(e)) continue;
+    if (!passTech(e)) continue;
+    if (!passTurn(e)) continue;
+    if (!passMcap(e)) continue;
+    out.push(e);
+  }
+  return out;
+}
+function searchFilter(arr){
+  var needle = String(SEARCH || '').replace(/\s+/g, '').toUpperCase();
+  if (!needle) return arr;
+  var out = [];
+  for (var i = 0; i < arr.length; i++){
+    var e = arr[i];
+    var nm = String(e.n || '').replace(/\s+/g, '').toUpperCase();
+    if (nm.indexOf(needle) >= 0 || String(e.c).toUpperCase().indexOf(needle) >= 0) out.push(e);
+  }
+  return out;
+}
+function sortVal(e, sk){
+  var q = Q[e.c];
+  if (!q || q.p == null) return null;
+  var s = sk || SORT;
+  if (s === 'rate') return q.ch;
+  if (s === 'vol') return q.turn;
+  if (s === 'tech') return q.ta;
+  if (s === 'mcap') return q.mcap;
+  return q.p;
+}
+function sorted(arr){
+  var copy = arr.slice();
+  if (SORTS.length <= 1){
+    var sk0 = SORTS[0] ? SORTS[0].k : SORT, sd0 = SORTS[0] ? SORTS[0].d : DIR;
+    copy.sort(function(a, b){
+      var va = sortVal(a, sk0), vb = sortVal(b, sk0);
+      if (va == null && vb == null) return a.r - b.r;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (va === vb) return a.r - b.r;
+      return (va - vb) * sd0;
+    });
+    return copy;
+  }
+  var n = copy.length, scores = {};
+  for (var ii = 0; ii < n; ii++) scores[copy[ii].c] = 0;
+  for (var si = 0; si < SORTS.length; si++){
+    var sk = SORTS[si].k, sd = SORTS[si].d, w = 1.0 / (1 + si * 0.35);
+    var tmp = copy.slice();
+    tmp.sort(function(a, b){
+      var va = sortVal(a, sk), vb = sortVal(b, sk);
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return (va - vb) * sd;
+    });
+    var ri = 0;
+    while (ri < n){
+      var rj = ri + 1, vri = sortVal(tmp[ri], sk);
+      if (vri == null){
+        for (var rk = ri; rk < n; rk++) scores[tmp[rk].c] += w * n;
+        break;
+      }
+      while (rj < n && sortVal(tmp[rj], sk) === vri) rj++;
+      var avgRank = (ri + rj - 1) / 2;
+      for (var rk = ri; rk < rj; rk++) scores[tmp[rk].c] += w * avgRank;
+      ri = rj;
+    }
+  }
+  copy.sort(function(a, b){
+    var sa = scores[a.c], sb = scores[b.c];
+    if (sa === sb) return a.r - b.r;
+    return sa - sb;
+  });
+  return copy;
+}
+
+/* ── 렌더 ── */
+function paintRow(st){
+  var el = rowFor(st);
+  var r = refs(el);
+  var q = Q[st.c] || {};
+
+  if (q.p == null){
+    el.classList.add('nodata');
+    r.px.className = 'px none';
+    r.px.textContent = Q[st.c] ? '시세 없음' : '불러오는 중';
+    r.chg.className = 'chg';
+    r.chg.textContent = '–';
+    r.cap.textContent = '시총 #' + st.r;
+    r.turn.textContent = '–';
+    r.tch.className = 'tch n';
+    r.tch.textContent = '–';
+    r.rsi.className = 'rsi';
+    r.rsi.textContent = '';
+    r.bar.className = '';
+    r.bar.style.width = '0%';
+  } else {
+    el.classList.remove('nodata');
+    var cur = 'KRW';
+    r.px.className = 'px';
+    r.px.textContent = fmtPriceNum(q.p, cur) + '원';
+
+    var cls = chgClass(q.ch);
+    r.chg.className = 'chg ' + cls;
+    r.chg.textContent = chgText(q.ch);
+
+    r.cap.textContent = q.mcap ? ('시총 #' + st.r + ' ' + fmtCap(q.mcap, cur))
+                               : ('시총 #' + st.r);
+
+    var parts = [fmtTurn(q.turn, cur)];
+    var volTxt = fmtVol(q.vol);
+    if (volTxt) parts.push(volTxt);
+    if (q.st) parts.push('저장');
+    r.turn.textContent = parts.join(' · ');
+
+    if (q.ta != null || q.rsi != null){
+      var g = TGRADE[q.g == null ? 2 : q.g] || TGRADE[2];
+      r.tch.className = 'tch ' + g.c;
+      r.tch.textContent = g.t;
+      if (q.rsi != null){
+        r.rsi.className = 'rsi' + (q.rsi >= 70 ? ' hot' : (q.rsi <= 30 ? ' cold' : ''));
+        r.rsi.textContent = 'RSI ' + q.rsi.toFixed(1);
+      } else {
+        r.rsi.className = 'rsi';
+        r.rsi.textContent = '';
+      }
+    } else {
+      r.tch.className = 'tch n';
+      r.tch.textContent = '–';
+      r.rsi.className = 'rsi';
+      r.rsi.textContent = '';
+    }
+
+    if (q.hi != null && q.lo != null && q.hi > q.lo){
+      var pos = (q.p - q.lo) / (q.hi - q.lo) * 100;
+      pos = Math.max(0, Math.min(100, pos));
+      r.bar.className = cls;
+      r.bar.style.width = pos.toFixed(1) + '%';
+    } else {
+      r.bar.className = '';
+      r.bar.style.width = '0%';
+    }
+  }
+
+  var w = watchOf(st.c);
+  r.st.className = 'st' + (w ? ' on' : '');
+  r.st.textContent = w ? '★' : '☆';
+  r.st.setAttribute('aria-label', w ? '관심종목 빼기' : '관심종목 담기');
+
+  if (r.wm){
+    if (VIEW === 'watch' && w){
+      var txt = '';
+      if (w.target){
+        txt += '목표/기준 ' + w.target;
+        var raw = String(w.target).replace(/,/g, '');
+        var m = raw.match(/-?\d+(\.\d+)?/);
+        if (m && q.p != null){
+          var tgt = parseFloat(m[0]);
+          if (tgt){
+            var dd = (q.p / tgt - 1) * 100;
+            txt += ' (' + (dd > 0 ? '+' : '') + dd.toFixed(1) + '%)';
+          }
+        }
+      }
+      if (w.memo) txt += (txt ? ' · ' : '') + w.memo;
+      r.wt.textContent = txt || '메모 없음';
+      r.wm.classList.remove('hide');
+    } else {
+      r.wm.classList.add('hide');
+    }
+  }
+}
+
+function renderRows(items){
+  var b = $('#board');
+  var shown = items.slice(0, LIMIT);
+  var sig = shown.map(function(s){ return s.c; }).join(',');
+  if (b.getAttribute('data-sig') !== sig || b.children.length !== shown.length){
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < shown.length; i++) frag.appendChild(rowFor(shown[i]));
+    while (b.firstChild) b.removeChild(b.firstChild);
+    b.appendChild(frag);
+    b.setAttribute('data-sig', sig);
+  }
+  for (var j = 0; j < shown.length; j++) paintRow(shown[j]);
+  var more = $('#moreBtn');
+  if (more){
+    var rest = items.length - shown.length;
+    more.classList.toggle('hide', rest <= 0 || MODE !== 'list' || VIEW === 'log');
+    more.textContent = '더 보기 · ' + shown.length + ' / ' + items.length + '종목';
+  }
+}
+
+function paintHero(items){
+  var up = 0, down = 0, flat = 0, live = 0, turn = 0, i;
+  for (i = 0; i < items.length; i++){
+    var q = Q[items[i].c];
+    if (!q || q.p == null) continue;
+    live++;
+    if (q.turn) turn += q.turn;
+    if (q.ch > 0) up++; else if (q.ch < 0) down++; else flat++;
+  }
+  var fmtCnt = function(n){ return live ? (n + '(' + Math.round(n * 100 / live) + '%)') : '–'; };
+  $('#sUp').textContent = fmtCnt(up);
+  $('#sDown').textContent = fmtCnt(down);
+  $('#sFlat').textContent = fmtCnt(flat);
+  if (live){
+    $('#sUp').nextElementSibling.textContent = '상승 / ' + live;
+    $('#sDown').nextElementSibling.textContent = '하락 / ' + live;
+    $('#sFlat').nextElementSibling.textContent = '보합 / ' + live;
+  }
+  $('#sTurn').textContent = live && turn ? trimNum(turn/1e4, 1) + '조' : '–';
+  $('#clock').textContent = hhmm(AT);
+
+  var movers = [];
+  for (var j = 0; j < items.length; j++){
+    var qq = Q[items[j].c];
+    if (!qq || qq.p == null || qq.ch == null) continue;
+    movers.push({ name: items[j].n, chg: qq.ch, key: items[j].c });
+  }
+  movers.sort(function(a, b){ return b.chg - a.chg; });
+  var pool = movers.slice(0, 6).concat(movers.slice(-4));
+  var pick = [], seenNm = {};
+  for (var pi = 0; pi < pool.length; pi++){
+    var pnm = pool[pi].name || pool[pi].key;
+    if (seenNm[pnm]) continue;
+    seenNm[pnm] = 1;
+    pick.push(pool[pi]);
+  }
+  var tape = $('#tape');
+  var sig = pick.map(function(q){ return q.name + ':' + (q.chg || 0).toFixed(2); }).join('|');
+  if (tape.getAttribute('data-sig') === sig) return;
+  tape.setAttribute('data-sig', sig);
+  tape.textContent = '';
+  var build = function(){
+    var frag = document.createDocumentFragment();
+    for (var k = 0; k < pick.length; k++){
+      var q2 = pick[k];
+      var sp = document.createElement('span');
+      var nm = document.createElement('b');
+      nm.textContent = q2.name || q2.key;
+      var ch = document.createElement('span');
+      ch.className = (q2.chg > 0 ? 'u' : 'd');
+      ch.textContent = ' ' + chgText(q2.chg);
+      sp.appendChild(nm);
+      sp.appendChild(ch);
+      frag.appendChild(sp);
+    }
+    return frag;
+  };
+  if (pick.length){
+    tape.appendChild(build());
+    tape.appendChild(build());
+  }
+}
+
+function paintMeta(items){
+  var m = $('#meta');
+  var stales = 0, total = 0, k;
+  for (k in Q){ if (Q[k] && Q[k].p != null){ total++; if (Q[k].st) stales++; } }
+  var txt;
+  if (total){
+    var head = '코스피 전체 ' + U.length + '종목';
+    if (VIEW === 'watch') head = '관심종목 ' + items.length + '종목';
+    else if (SEC.length === 1 && SEC[0] === '__pick__') head = '⭐ 추천 ' + items.length + '종목';
+    else if (SEC.length) head = SEC.map(function(s){ return s === '__pick__' ? '⭐ 추천' : s; }).join('+') + ' ' + items.length + '종목';
+    else if (SEARCH) head = '검색 ' + items.length + '종목';
+    var cnd = condLabel();
+    if (cnd) head += ' · ' + cnd;
+    txt = head + ' · ' + hhmm(AT) + ' 기준';
+  } else {
+    txt = (BEAT_OK === false) ? '시세를 불러오지 못했어요 · ⟳ 눌러 다시 시도' : '시세를 불러오는 중…';
+  }
+  if (stales) txt += ' · 저장값 ' + stales + '건';
+  m.textContent = '';
+  var a = document.createElement('span');
+  a.textContent = txt;
+  m.appendChild(a);
+  var b = document.createElement('span');
+  b.textContent = (MODE === 'heat') ? '타일을 탭하면 리스트로 이동'
+    : '↗ 트뷰 · 🔥 뉴스 · ☆ 관심';
+  m.appendChild(b);
+}
+
+function paintWatchHead(){
+  var ws = watches().filter(function(w){ return w && w.sym; });
+  var up = 0, down = 0, live = 0;
+  for (var i = 0; i < ws.length; i++){
+    var q = Q[String(ws[i].sym).toUpperCase()];
+    if (!q || q.p == null) continue;
+    live++;
+    if (q.ch > 0) up++; else if (q.ch < 0) down++;
+  }
+  $('#wCount').textContent = ws.length;
+  $('#wMood').textContent = live
+    ? '담은 종목 · ▲ ' + up + ' ▼ ' + down
+    : '담은 종목 · 시세 대기';
+}
+
+function paintExtra(){
+  var wrap = $('#extraWrap');
+  var box = $('#extra');
+  if (VIEW !== 'watch'){ wrap.classList.add('hide'); $('#watchEmpty').classList.add('hide'); return; }
+  var ws = watches().filter(function(w){ return w && w.sym; });
+  $('#watchEmpty').classList.toggle('hide', ws.length > 0);
+  var extra = ws.filter(function(w){ return !UM[String(w.sym).toUpperCase()]; });
+  if (!extra.length){ wrap.classList.add('hide'); box.textContent = ''; return; }
+  wrap.classList.remove('hide');
+  box.textContent = '';
+  for (var i = 0; i < extra.length; i++){
+    var w = extra[i];
+    var q = EX[w.sym] || {};
+    var row = document.createElement('div');
+    row.className = 'logrow';
+    var left = document.createElement('div');
+    var l1 = document.createElement('div');
+    l1.className = 'l1';
+    l1.textContent = (q.n || w.sym);
+    var l2 = document.createElement('div');
+    l2.className = 'l2';
+    var bits = [w.sym];
+    if (q.p != null) bits.push(fmtPriceNum(q.p, q.cu) + (q.cu ? ' ' + q.cu : ''));
+    if (q.ch != null) bits.push(chgText(q.ch));
+    if (w.memo) bits.push(w.memo);
+    l2.textContent = bits.join(' · ') || '시세 대기';
+    left.appendChild(l1);
+    left.appendChild(l2);
+    row.appendChild(left);
+    var rm = document.createElement('button');
+    rm.className = 'rm';
+    rm.type = 'button';
+    rm.textContent = '빼기';
+    rm.setAttribute('data-rm', w.id);
+    row.appendChild(rm);
+    box.appendChild(row);
+  }
+}
+
+function paintLogs(){
+  var ls = logs().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+  var box = $('#logList');
+  box.textContent = '';
+  $('#logMeta').textContent = '기록 ' + ls.length + '건';
+  if (!ls.length){
+    var e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = '아직 매매 일지가 없어요.';
+    box.appendChild(e);
+    return;
+  }
+  for (var i = 0; i < ls.length; i++){
+    var l = ls[i];
+    var row = document.createElement('div');
+    row.className = 'logrow';
+    var left = document.createElement('div');
+    var l1 = document.createElement('div');
+    l1.className = 'l1';
+    l1.textContent = l.sym || '';
+    var side = document.createElement('span');
+    side.className = 'side ' + (l.side === '매도' ? 'sell' : (l.side === '적립' ? 'acc' : 'buy'));
+    side.textContent = l.side || '';
+    l1.appendChild(document.createTextNode(' '));
+    l1.appendChild(side);
+    var l2 = document.createElement('div');
+    l2.className = 'l2';
+    l2.textContent = [l.date, l.amt, l.memo].filter(Boolean).join(' · ');
+    left.appendChild(l1);
+    left.appendChild(l2);
+    row.appendChild(left);
+    var rm = document.createElement('button');
+    rm.className = 'rm';
+    rm.type = 'button';
+    rm.textContent = '삭제';
+    rm.setAttribute('data-log', l.id);
+    row.appendChild(rm);
+    box.appendChild(row);
+  }
+}
+
+/* ── 🟩 히트맵: 섹터별 모자이크 트리맵 ── */
+function heatValue(key){
+  var q = Q[key] || {};
+  if (q.mcap) return q.mcap;
+  if (q.turn) return q.turn;
+  return 1;
+}
+function rgbMix(a, b, k){
+  return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * k) + ','
+    + Math.round(a[1] + (b[1] - a[1]) * k) + ','
+    + Math.round(a[2] + (b[2] - a[2]) * k) + ')';
+}
+function heatColor(chg){
+  var NEU = [134, 128, 117], UP = [198, 38, 28], DN = [30, 74, 180];
+  var v = (chg == null || isNaN(chg)) ? 0 : chg;
+  var t = Math.max(-1, Math.min(1, v / 4));
+  return t > 0 ? rgbMix(NEU, UP, t) : rgbMix(NEU, DN, -t);
+}
+function heatSize(n){
+  var el = $('#heat');
+  var w = (el && el.clientWidth) ? el.clientWidth : 360;
+  if (!(w > 0)) w = 360;
+  /* 종목이 많을수록 캔버스를 키워 타일이 읽을 만한 크기를 갖게 한다 */
+  var h = Math.max(400, Math.min(1500, 200 + (n || 0) * 5));
+  if (el && el.style) el.style.height = h + 'px';
+  return { w: w, h: h };
+}
+function heatWorst(row, sum, short){
+  if (!row.length || !(sum > 0) || !(short > 0)) return Infinity;
+  var mx = 0, mn = Infinity;
+  for (var i = 0; i < row.length; i++){
+    if (row[i].a > mx) mx = row[i].a;
+    if (row[i].a < mn) mn = row[i].a;
+  }
+  var side2 = short * short, s2 = sum * sum;
+  return Math.max(side2 * mx / s2, s2 / (side2 * mn));
+}
+/* squarified treemap — items: [{v}] → [{i,x,y,w,h}] (입력 순서의 i) */
+function squarify(items, x, y, w, h){
+  var res = [];
+  if (!items.length || !(w > 0) || !(h > 0)) return res;
+  var total = 0, i;
+  for (i = 0; i < items.length; i++) total += items[i].v;
+  if (!(total > 0)) return res;
+  var nodes = items.map(function(it, idx){
+    return { i: idx, a: Math.max(it.v / total * w * h, 0.0001) };
+  });
+  nodes.sort(function(p, q){ return q.a - p.a; });
+  var rx = x, ry = y, rw = w, rh = h, k = 0, guard = 0;
+  while (k < nodes.length && guard++ < 500){
+    if (!(rw > 0.01) || !(rh > 0.01)) break;
+    var row = [], sum = 0, best = Infinity;
+    var short = Math.min(rw, rh);
+    while (k < nodes.length){
+      var cand = row.concat([nodes[k]]);
+      var s = sum + nodes[k].a;
+      var ratio = heatWorst(cand, s, short);
+      if (row.length && ratio > best) break;
+      row = cand; sum = s; best = ratio; k++;
+    }
+    if (!row.length) break;
+    var j, off;
+    if (rw >= rh){
+      var cw = sum / rh;
+      off = ry;
+      for (j = 0; j < row.length; j++){
+        var ch = row[j].a / cw;
+        res.push({ i: row[j].i, x: rx, y: off, w: cw, h: ch });
+        off += ch;
+      }
+      rx += cw; rw -= cw;
+    } else {
+      var chh = sum / rw;
+      off = rx;
+      for (j = 0; j < row.length; j++){
+        var cw2 = row[j].a / chh;
+        res.push({ i: row[j].i, x: off, y: ry, w: cw2, h: chh });
+        off += cw2;
+      }
+      ry += chh; rh -= chh;
+    }
+  }
+  return res;
+}
+
+function heatRender(items){
+  var box = $('#heat');
+  if (!box) return;
+  box.textContent = '';
+  if (VIEW !== 'market') return;
+  var list = items || [];
+  if (!list.length) return;
+
+  var groups = [], index = {};
+  for (var i = 0; i < list.length; i++){
+    var st = list[i];
+    var sec = st.s || '기타';
+    var key = st.c;
+    if (!index[sec]){ index[sec] = { name: sec, v: 0, items: [] }; groups.push(index[sec]); }
+    var v = heatValue(key);
+    index[sec].v += v;
+    index[sec].items.push({ st: st, key: key, v: v });
+  }
+  groups.sort(function(a, b){ return b.v - a.v; });
+
+  var size = heatSize(list.length);
+  var grects = squarify(groups.map(function(g){ return { v: g.v }; }), 0, 0, size.w, size.h);
+  var sel = null;
+
+  for (var gi = 0; gi < grects.length; gi++){
+    var g = groups[grects[gi].i], gr = grects[gi];
+    if (!g || gr.w < 2 || gr.h < 2) continue;
+    var gp = document.createElement('div');
+    gp.className = 'hg';
+    gp.style.left = gr.x.toFixed(1) + 'px';
+    gp.style.top = gr.y.toFixed(1) + 'px';
+    gp.style.width = Math.max(2, gr.w - 1).toFixed(1) + 'px';
+    gp.style.height = Math.max(2, gr.h - 1).toFixed(1) + 'px';
+
+    var head = 0;
+    if (gr.w > 46 && gr.h > 40){
+      head = 12;
+      var lb = document.createElement('span');
+      lb.className = 'hg-t';
+      lb.textContent = g.name;
+      gp.appendChild(lb);
+    }
+    var inner = { x: 1, y: head, w: Math.max(1, gr.w - 3), h: Math.max(1, gr.h - head - 2) };
+    g.items.sort(function(a, b){ return b.v - a.v; });
+    var trects = squarify(g.items.map(function(it){ return { v: it.v }; }),
+                          inner.x, inner.y, inner.w, inner.h);
+    for (var ti = 0; ti < trects.length; ti++){
+      var it = g.items[trects[ti].i], tr = trects[ti];
+      if (!it || tr.w < 1.2 || tr.h < 1.2) continue;
+      var q = Q[it.key] || {};
+      var tile = document.createElement('div');
+      tile.className = 'ht';
+      tile.setAttribute('data-key', it.key);
+      tile.setAttribute('data-sector', g.name);
+      tile.style.left = tr.x.toFixed(1) + 'px';
+      tile.style.top = tr.y.toFixed(1) + 'px';
+      tile.style.width = Math.max(1, tr.w - 0.8).toFixed(1) + 'px';
+      tile.style.height = Math.max(1, tr.h - 0.8).toFixed(1) + 'px';
+      tile.style.background = heatColor(q.ch);
+      if (it.key === HEAT_SEL){ tile.classList.add('sel'); sel = it.key; }
+      var nm = it.st.n || it.key;
+      var area = Math.sqrt(Math.max(1, tr.w * tr.h));
+      var fs = Math.max(8, Math.min(13, Math.round(area / 6)));
+      var showName = (tr.h >= 13 && tr.w >= 24) || (tr.h >= 10 && tr.w >= 34);
+      var showChg = tr.h >= 22 && tr.w >= 30;
+      if (showName){
+        var n1 = document.createElement('span');
+        n1.className = 'hn';
+        n1.textContent = (tr.w < 46 && nm.length > 4) ? nm.slice(0, 4) : nm;
+        n1.style.fontSize = fs + 'px';
+        tile.appendChild(n1);
+      }
+      if (showChg){
+        var n2 = document.createElement('span');
+        n2.className = 'hc';
+        n2.textContent = (q.ch == null) ? '–' : ((q.ch > 0 ? '+' : '') + q.ch.toFixed(2) + '%');
+        n2.style.fontSize = Math.max(8, fs - 2) + 'px';
+        tile.appendChild(n2);
+      }
+      gp.appendChild(tile);
+    }
+    box.appendChild(gp);
+  }
+  if (!sel) HEAT_SEL = null;
+  var note = $('#heatNote');
+  if (note) note.textContent = list.length + '종목 · ' + groups.length + '개 산업군 · 타일 크기 = 시총';
+}
+
+function heatJump(key){
+  /* 히트맵에서 타일을 탭하면 리스트로 돌아가 그 종목 줄로 이동한다 */
+  if (MODE !== 'list') setMode('list');
+  var st = UM[key];
+  if (!st) return;
+  var items = sorted(searchFilter(listAll()));
+  var pos = -1;
+  for (var i = 0; i < items.length; i++){ if (items[i].c === key){ pos = i; break; } }
+  if (pos < 0) return;
+  if (pos >= LIMIT){ LIMIT = Math.ceil((pos + 1) / PAGE) * PAGE; paint(); }
+  HEAT_SEL = key;
+  var card = document.querySelector('#board .row[data-key="' + String(key).replace(/"/g, '\\"') + '"]');
+  if (!card) return;
+  var list = card.parentNode.children;
+  for (var j = 0; j < list.length; j++) list[j].classList.remove('flash');
+  card.classList.add('flash');
+  if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (typeof window.setTimeout === 'function'){
+    window.setTimeout(function(){ card.classList.remove('flash'); }, 1800);
+  }
+}
+
+function setMode(m){
+  MODE = (m === 'heat') ? 'heat' : 'list';
+  $$('#viewRow .vw').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-mode') === MODE);
+  });
+  $('#board').classList.toggle('hide', MODE !== 'list' || VIEW === 'log');
+  $('#moreBtn').classList.toggle('hide', MODE !== 'list' || VIEW === 'log');
+  $('#heatWrap').classList.toggle('hide', !(MODE === 'heat' && VIEW === 'market'));
+  if (MODE === 'heat' && VIEW === 'market') ensureAllQuotes();
+  paint();
+}
+
+/* 히트맵은 모든 종목의 시총이 필요하다 — 한 번에 전체 시세를 받아 둔다 */
+var busyFull = false;
+function needsAll(){
+  for (var i = 0; i < U.length; i++){ if (!Q[U[i].c]) return true; }
+  return false;
+}
+function ensureAllQuotes(){
+  if (busyFull || !needsAll()) return;
+  busyFull = true;
+  fetch('api/refresh', { cache: 'no-store' })
+    .then(function(res){ if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(function(d){ ingest(d); BEAT_OK = true; paint(); })
+    .catch(function(){})
+    .then(function(){ busyFull = false; });
+}
+
+function paint(){
+  var items = sorted(searchFilter(listAll()));
+  renderRows(items);
+  paintHero(items);
+  paintMeta(items);
+  paintWatchHead();
+  paintExtra();
+  if (VIEW === 'log') paintLogs();
+  if (MODE === 'heat' && VIEW === 'market') heatRender(items);
+  if (VIEW !== 'log') ensureQuotes();
+}
+
+/* 처음 스냅샷에 없는 종목(시총 320위 밖)은 화면에 올라올 때 그때 시세를 받는다 */
+function ensureQuotes(){
+  var rows = $$('#board .row'), missing = [], i;
+  for (i = 0; i < rows.length; i++){
+    var k = rows[i].getAttribute('data-key');
+    if (k && !Q[k] && !ASKED[k]){ ASKED[k] = 1; missing.push(k); }
+  }
+  if (!missing.length) return;
+  var chunk = missing.slice(0, 120);
+  fetch('api/prices?keys=' + encodeURIComponent(chunk.join(',')), { cache: 'no-store' })
+    .then(function(res){ if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(function(d){ ingest(d); paint(); })
+    .catch(function(){});
+}
+
+/* ── 필터 UI ── */
+function renderSectors(){
+  var box = $('#secChips');
+  var seen = {}, secs = [], i;
+  for (i = 0; i < U.length; i++){
+    var sec = U[i].s;
+    if (!sec || seen[sec]) continue;
+    seen[sec] = 1;
+    secs.push(sec);
+  }
+  var order = SECTORS.length ? SECTORS : secs;
+  secs.sort(function(a, b){
+    var ia = order.indexOf(a), ib = order.indexOf(b);
+    if (ia < 0) ia = 99;
+    if (ib < 0) ib = 99;
+    return ia - ib;
+  });
+  SEC = SEC.filter(function(s){ return s === '__pick__' || secs.indexOf(s) >= 0; });
+  box.textContent = '';
+  var all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'chip' + (SEC.length === 0 ? ' on' : '');
+  all.setAttribute('data-sec', 'all');
+  all.textContent = '산업군 전체';
+  box.appendChild(all);
+  var pickBtn = document.createElement('button');
+  pickBtn.type = 'button';
+  pickBtn.className = 'chip' + (SEC.indexOf('__pick__') >= 0 ? ' on' : '');
+  pickBtn.setAttribute('data-sec', '__pick__');
+  pickBtn.textContent = '⭐ 추천종목';
+  box.appendChild(pickBtn);
+  for (var j = 0; j < secs.length; j++){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (SEC.indexOf(secs[j]) >= 0 ? ' on' : '');
+    b.setAttribute('data-sec', secs[j]);
+    b.textContent = secs[j];
+    box.appendChild(b);
+  }
+}
+
+function renderConds(){
+  var chgBox = $('#condChg'), techBox = $('#condTech');
+  if (!chgBox || !techBox) return;
+  var build = function(box, defs, arr, grp){
+    box.textContent = '';
+    for (var i = 0; i < defs.length; i++){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (arr.indexOf(defs[i][0]) >= 0 ? ' on' : '');
+      b.setAttribute('data-cgrp', grp);
+      b.setAttribute('data-cond', defs[i][0]);
+      b.textContent = defs[i][1];
+      box.appendChild(b);
+    }
+  };
+  build(chgBox, CHG_DEFS, CHG, 'chg');
+  build(techBox, TECH_DEFS, TECH, 'tech');
+  var turnBox = $('#condTurn'), mcapBox = $('#condMcap');
+  if (turnBox) build(turnBox, TURN_DEFS, TURN, 'turn');
+  if (mcapBox) build(mcapBox, MCAP_DEFS, MCAP, 'mcap');
+}
+
+function setView(v){
+  VIEW = v;
+  $$('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-view') === v); });
+  $('#hdr-market').classList.toggle('hide', v !== 'market');
+  $('#hdr-watch').classList.toggle('hide', v !== 'watch');
+  $('#view-log').classList.toggle('hide', v !== 'log');
+  $('#heatWrap').classList.toggle('hide', !(v === 'market' && MODE === 'heat'));
+  $('#board').classList.toggle('hide', v === 'log' || (v === 'market' && MODE === 'heat'));
+  $('#moreBtn').classList.toggle('hide', v === 'log' || (v === 'market' && MODE === 'heat'));
+  $('#foot').classList.toggle('hide', v === 'log');
+  $('#meta').classList.toggle('hide', v === 'log');
+  if (v === 'watch') $('#addForm').classList.add('hide');
+  paint();
+  if (v === 'log') paintLogs();
+}
+
+/* ── 시세 요청 ── */
+function setSync(on){
+  $('#syncBtn').classList.toggle('busy', !!on);
+  if (!on) $('#dot').classList.toggle('off', BEAT_OK === false);
+}
+function visibleCodes(){
+  var out = [], seen = {}, i;
+  var rows = $$('#board .row');
+  for (i = 0; i < rows.length; i++){
+    var k = rows[i].getAttribute('data-key');
+    if (k && !seen[k]){ seen[k] = 1; out.push(k); }
+  }
+  var ws = watches();
+  for (i = 0; i < ws.length; i++){
+    var s = String(ws[i].sym || '').toUpperCase();
+    if (UM[s] && !seen[s]){ seen[s] = 1; out.push(s); }
+  }
+  return out.slice(0, 300);
+}
+function extraSymbols(){
+  var out = [], ws = watches();
+  for (var i = 0; i < ws.length; i++){
+    var s = String(ws[i].sym || '').trim();
+    if (s && !UM[s.toUpperCase()]) out.push(s + '|' + (ws[i].mkt || '해외'));
+  }
+  return out;
+}
+function fetchLive(force){
+  if (busy) return;
+  var now = Date.now();
+  if (!force && now - lastBeat < 9000) return;
+  var keys = visibleCodes();
+  var extras = extraSymbols();
+  var url = 'api/' + (force ? 'refresh' : 'prices');
+  var qs = [];
+  if (keys.length) qs.push('keys=' + encodeURIComponent(keys.join(',')));
+  if (extras.length) qs.push('q=' + encodeURIComponent(extras.join(',')));
+  if (force) qs.push('force=1');
+  if (qs.length) url += '?' + qs.join('&');
+  busy = true;
+  setSync(true);
+  fetch(url, { cache: 'no-store' })
+    .then(function(res){
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(function(d){
+      ingest(d);
+      BEAT_OK = true;
+      lastBeat = Date.now();
+      paint();
+    })
+    .catch(function(){
+      BEAT_OK = false;
+      lastBeat = Date.now();
+      paint();
+    })
+    .then(function(){
+      busy = false;
+      setSync(false);
+    });
+}
+
+/* ── 종목별 HOT 뉴스 바텀시트 ── */
+var NEWS_OPEN = null;
+var NEWS_CACHE = {};
+
+/* ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ── */
+var TV_K = null;
+function tvTicker(k){ return 'KRX:' + k; }
+function copyFallback(txt){
+  /* 복사 API 가 막힌 화면(앱 웹뷰 등)을 위한 textarea + execCommand 길 */
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    if (ta.select) ta.select();
+    if (ta.setSelectionRange) ta.setSelectionRange(0, String(txt).length);
+    var ok = document.execCommand ? document.execCommand('copy') : false;
+    if (ta.parentNode) ta.parentNode.removeChild(ta);
+    return !!ok;
+  } catch(e){ return false; }
+}
+function copyText(txt, done){
+  /* 앱 화면(웹뷰)에는 브라우저 클립보드 API 가 없다 — textarea + execCommand 로만 시도하고,
+     그래도 안 되면 티커가 그대로 보이니 길게 눌러 복사하면 된다. */
+  var ok;
+  try { ok = copyFallback(txt); } catch(e){ ok = false; }
+  try { done(!!ok); } catch(e){}
+}
+function tvBadge(ok, tk){
+  var st = $('#tStat');
+  if (!st) return;
+  st.className = 'tvstat' + (ok ? '' : ' warn');
+  st.textContent = ok
+    ? ('✅ ' + tk + ' 복사됨 — 트뷰 검색창에 붙여넣기 하세요')
+    : '👇 위 티커를 길게 눌러 복사한 뒤, 트뷰 검색창에 붙여넣으세요';
+}
+function tvCopy(){
+  if (!TV_K) return;
+  var tk = tvTicker(TV_K);
+  copyText(tk, function(ok){ tvBadge(ok, tk); });
+}
+function closeTv(){
+  TV_K = null;
+  $('#tvSheet').classList.add('hide');
+  document.body.classList.remove('sheet-open');
+}
+function openTv(k){
+  if (!k) return;
+  TV_K = k;
+  var e = UM[k], nm = (e && e.n) || k, sec = (e && e.s) || '';
+  var tk = tvTicker(k);
+  $('#tName').textContent = nm;
+  $('#tSub').textContent = k + ' · ' + tk + (sec ? ' · ' + sec : '');
+  $('#tTick').textContent = tk;
+  var st = $('#tStat');
+  st.className = 'tvstat';
+  st.textContent = '티커를 복사하는 중…';
+  $('#tvSheet').classList.remove('hide');
+  document.body.classList.add('sheet-open');
+  tvCopy();
+}
+
+function newsSubText(card, count){
+  var tick = card.querySelector('.sym');
+  var bits = [];
+  if (tick) bits.push(tick.textContent.trim());
+  bits.push(MKBADGE.kr);
+  if (count != null) bits.push(count + '건');
+  return bits.join(' · ');
+}
+
+function newsMessage(title, body, retryKey){
+  var box = $('#newsBody');
+  box.textContent = '';
+  var wrap = document.createElement('div');
+  wrap.className = 'news-msg';
+  var b = document.createElement('b');
+  b.textContent = title;
+  wrap.appendChild(b);
+  wrap.appendChild(document.createTextNode(body || ''));
+  if (retryKey){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'news-retry';
+    btn.setAttribute('data-news-retry', retryKey);
+    btn.textContent = '다시 불러오기';
+    wrap.appendChild(document.createElement('br'));
+    wrap.appendChild(btn);
+  }
+  box.appendChild(wrap);
+}
+
+function newsLoading(card){
+  var box = $('#newsBody');
+  box.textContent = '';
+  $('#newsSub').textContent = newsSubText(card, null);
+  for (var i = 0; i < 4; i++){
+    var row = document.createElement('div');
+    row.className = 'sk';
+    for (var j = 0; j < 3; j++) row.appendChild(document.createElement('i'));
+    box.appendChild(row);
+  }
+}
+
+function newsRender(card, d){
+  var box = $('#newsBody');
+  var items = (d && d.items) || [];
+  box.textContent = '';
+  $('#newsSub').textContent = newsSubText(card, items.length ? items.length : null);
+  if (!items.length){
+    newsMessage('새 기사가 아직 없어요', '잠시 뒤 다시 불러오거나, 아래에서 원문 링크를 요청해 보세요.',
+      card.getAttribute('data-key'));
+    return;
+  }
+
+  var meta = document.createElement('div');
+  meta.className = 'news-meta';
+  var left = document.createElement('span');
+  left.textContent = '최신순 · ' + items.length + '건';
+  if (d.stale) left.className = 'warn';
+  if (d.stale) left.textContent = '저장된 기사 · ' + items.length + '건';
+  meta.appendChild(left);
+  var right = document.createElement('span');
+  right.textContent = (items[0] && items[0].at) ? newsAgo(items[0].at) + ' 업데이트' : '';
+  meta.appendChild(right);
+  box.appendChild(meta);
+
+  for (var i = 0; i < items.length; i++){
+    var it = items[i] || {};
+    var row = document.createElement('article');
+    row.className = 'news-item';
+    row.setAttribute('data-news-item', String(i));
+    var top = document.createElement('div');
+    top.className = 'ni-top';
+    var press = document.createElement('span');
+    press.className = 'ni-press';
+    press.textContent = it.p || '뉴스';
+    top.appendChild(press);
+    var sep = document.createElement('span');
+    sep.className = 'ni-sep';
+    sep.textContent = '·';
+    top.appendChild(sep);
+    var time = document.createElement('span');
+    time.className = 'ni-time';
+    time.textContent = it.at ? newsAgo(it.at) : '시각 미상';
+    top.appendChild(time);
+    row.appendChild(top);
+    var title = document.createElement('div');
+    title.className = 'ni-title';
+    title.textContent = it.t || '';
+    row.appendChild(title);
+    if (it.s){
+      var sum = document.createElement('div');
+      sum.className = 'ni-sum';
+      sum.textContent = it.s;
+      row.appendChild(sum);
+      var more = document.createElement('span');
+      more.className = 'ni-more';
+      row.appendChild(more);
+    }
+    box.appendChild(row);
+  }
+}
+
+function newsAgo(iso){
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  var diff = Math.round((Date.now() - d.getTime()) / 1000);
+  if (diff < 90) return '방금';
+  if (diff < 3600) return Math.floor(diff / 60) + '분 전';
+  if (diff < 86400) return Math.floor(diff / 3600) + '시간 전';
+  if (diff < 86400 * 7) return Math.floor(diff / 86400) + '일 전';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getMonth() + 1) + '/' + p(d.getDate());
+}
+
+function newsLoad(card){
+  var key = card.getAttribute('data-key');
+  newsLoading(card);
+  fetch('api/news?key=' + encodeURIComponent(key), { cache: 'no-store' })
+    .then(function(res){
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(function(d){
+      if (!d || d.error || !d.items || !d.items.length) throw new Error(d && d.error);
+      NEWS_CACHE[key] = d;
+      if (NEWS_OPEN === key) newsRender(card, d);
+    })
+    .catch(function(){
+      if (NEWS_OPEN !== key) return;
+      newsMessage('뉴스를 못 불러왔어요', '잠시 뒤 다시 시도해 보세요.', key);
+    });
+}
+
+function newsOpen(card){
+  if (!card){ return; }
+  var key = card.getAttribute('data-key');
+  var name = UM[key] ? UM[key].n : null;
+  NEWS_OPEN = key;
+  $('#newsTitle').textContent = name || key;
+  $('#newsSub').textContent = newsSubText(card, null);
+  $('#newsSheet').classList.remove('hide');
+  document.body.classList.add('sheet-open');
+  if (NEWS_CACHE[key]){ newsRender(card, NEWS_CACHE[key]); return; }
+  newsLoad(card);
+}
+
+function newsClose(){
+  if (!NEWS_OPEN){ return; }
+  NEWS_OPEN = null;
+  $('#newsSheet').classList.add('hide');
+  document.body.classList.remove('sheet-open');
+}
+
+/* ── 이벤트 ── */
+$('#board').addEventListener('click', function(ev){
+  /* 상위 97 밖 종목의 ↗ — 정적 링크 대신 티커 복사 시트 (파일에 적힌 정적 차트 링크는 그대로 이동) */
+  var alt = ev.target.closest('.ch.alt');
+  if (alt){
+    var ar = alt.closest('.row');
+    if (ar) openTv(ar.getAttribute('data-key'));
+    return;
+  }
+  var nb = ev.target.closest('.nb');
+  if (nb){
+    newsOpen(nb.closest('.row'));
+    return;
+  }
+});
+$('#heat').addEventListener('click', function(ev){
+  var tile = ev.target.closest('.ht');
+  if (tile) heatJump(tile.getAttribute('data-key'));
+});
+$('#tClose').addEventListener('click', closeTv);
+$('#tvSheet').addEventListener('click', function(ev){
+  if (ev.target.closest('[data-t-close]')) closeTv();
+});
+$('#tCopy').addEventListener('click', function(){ tvCopy(); });
+$('#tTick').addEventListener('click', function(){ tvCopy(); });
+$('#newsClose').addEventListener('click', newsClose);
+$('#newsSheet').addEventListener('click', function(ev){
+  if (ev.target.closest('[data-news-close]')) newsClose();
+});
+$('#newsBody').addEventListener('click', function(ev){
+  var retry = ev.target.closest('[data-news-retry]');
+  if (retry){
+    var key = retry.getAttribute('data-news-retry');
+    delete NEWS_CACHE[key];
+    var card = document.querySelector('#board .row[data-key="' + String(key).replace(/"/g, '\\"') + '"]');
+    if (card){ newsLoad(card); }
+    return;
+  }
+  var item = ev.target.closest('.news-item');
+  if (item && item.querySelector('.ni-sum')) item.classList.toggle('open');
+});
+document.addEventListener('keydown', function(ev){
+  if (!ev || ev.key !== 'Escape') return;
+  if (!$('#tvSheet').classList.contains('hide')) closeTv();
+  else newsClose();
+});
+
+$$('.tab').forEach(function(t){
+  t.addEventListener('click', function(){ setView(t.getAttribute('data-view')); });
+});
+$('#viewRow').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-mode]');
+  if (!b) return;
+  setMode(b.getAttribute('data-mode'));
+});
+$('#secChips').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-sec]');
+  if (!b) return;
+  var s = b.getAttribute('data-sec');
+  if (s === 'all'){ SEC = []; }
+  else {
+    var i = SEC.indexOf(s);
+    if (i >= 0) SEC.splice(i, 1); else SEC.push(s);
+  }
+  LIMIT = PAGE;
+  renderSectors();
+  paint();
+});
+$('#condChips').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-cond]');
+  if (!b) return;
+  var val = b.getAttribute('data-cond');
+  var grp = b.getAttribute('data-cgrp');
+  var arr = grp === 'chg' ? CHG : (grp === 'tech' ? TECH : (grp === 'turn' ? TURN : MCAP));
+  var i = arr.indexOf(val);
+  if (i >= 0) arr.splice(i, 1); else arr.push(val);
+  LIMIT = PAGE;
+  renderConds();
+  paint();
+});
+$('#sortRow').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-sort]');
+  if (!b) return;
+  var key = b.getAttribute('data-sort');
+  var defD = (key === 'price') ? 1 : -1;
+  var idx = -1;
+  for (var j = 0; j < SORTS.length; j++){ if (SORTS[j].k === key){ idx = j; break; } }
+  if (idx >= 0){
+    if (SORTS.length === 1) SORTS[0].d = -SORTS[0].d;
+    else if (SORTS[idx].d === defD) SORTS[idx].d = -SORTS[idx].d;
+    else SORTS.splice(idx, 1);
+  } else {
+    SORTS.push({k:key, d:defD});
+  }
+  SORT = SORTS[0].k; DIR = SORTS[0].d;
+  $$('#sortRow .sort').forEach(function(s){
+    var sk = s.getAttribute('data-sort'), found = -1;
+    for (var j = 0; j < SORTS.length; j++){ if (SORTS[j].k === sk){ found = j; break; } }
+    s.classList.toggle('on', found >= 0);
+    var i = s.querySelector('i');
+    if (i){
+      if (found >= 0) i.textContent = (SORTS.length > 1 ? (found + 1) : '') + (SORTS[found].d < 0 ? '↓' : '↑');
+      else i.textContent = '↓';
+    }
+  });
+  paint();
+});
+$('#board').addEventListener('click', function(ev){
+  var st = ev.target.closest('.st');
+  if (!st) return;
+  var row = st.closest('.row');
+  if (!row) return;
+  var key = row.getAttribute('data-key');
+  var w = watchOf(key);
+  if (w){
+    localStorage.removeItem('fin_watch_' + w.id);
+  } else {
+    var id = String(Date.now()) + '_' + key;
+    localStorage.setItem('fin_watch_' + id, JSON.stringify({
+      id: id, sym: key, mkt: '한국주식', target: '', memo: UM[key] ? UM[key].s : ''
+    }));
+  }
+  paint();
+});
+$('#extra').addEventListener('click', function(ev){
+  var rm = ev.target.closest('[data-rm]');
+  if (!rm) return;
+  localStorage.removeItem('fin_watch_' + rm.getAttribute('data-rm'));
+  paint();
+});
+$('#logList').addEventListener('click', function(ev){
+  var rm = ev.target.closest('[data-log]');
+  if (!rm) return;
+  localStorage.removeItem('fin_log_' + rm.getAttribute('data-log'));
+  paintLogs();
+});
+$('#formBtn').addEventListener('click', function(){
+  $('#addForm').classList.toggle('hide');
+});
+$('#addWatchBtn').addEventListener('click', function(){
+  var sym = $('#wSym').value.trim();
+  if (!sym) return;
+  var st = resolveInput(sym);
+  var id = String(Date.now());
+  localStorage.setItem('fin_watch_' + id, JSON.stringify({
+    id: id, sym: st ? st.c : sym,
+    mkt: '한국주식',
+    target: $('#wTarget').value.trim(), memo: $('#wMemo').value.trim()
+  }));
+  $('#wSym').value = '';
+  $('#wTarget').value = '';
+  $('#wMemo').value = '';
+  $('#addForm').classList.add('hide');
+  paint();
+  fetchLive(true);
+});
+$('#addLogBtn').addEventListener('click', function(){
+  var sym = $('#lSym').value.trim();
+  if (!sym) return;
+  var id = String(Date.now());
+  localStorage.setItem('fin_log_' + id, JSON.stringify({
+    id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
+    sym: sym, amt: $('#lAmt').value.trim(), memo: $('#lMemo').value.trim()
+  }));
+  $('#lSym').value = '';
+  $('#lAmt').value = '';
+  $('#lMemo').value = '';
+  paintLogs();
+});
+var searchTimer = null;
+$('#q').addEventListener('input', function(){
+  var val = $('#q').value;
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){
+    SEARCH = val;
+    LIMIT = PAGE;
+    paint();
+  }, 120);
+});
+$('#moreBtn').addEventListener('click', function(){
+  LIMIT += PAGE;
+  paint();
+});
+$('#syncBtn').addEventListener('click', function(){ fetchLive(true); });
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) fetchLive(true); });
+window.addEventListener('pageshow', function(){ fetchLive(true); });
+window.addEventListener('focus', function(){ fetchLive(false); });
+window.addEventListener('resize', function(){ if (MODE === 'heat' && VIEW === 'market') heatRender(sorted(searchFilter(listAll()))); });
+
+/* 첫 화면은 스냅샷(상위 320종목 시세)으로 바로 띄우고, 잠시 뒤 나머지 종목 시세를 채운다
+   — 상승/하락 수와 히트맵이 코스피 전체를 세도록. 같은 기기에서 5분에 한 번만. */
+function maybeWarm(){
+  if (!needsAll()) return;
+  var last = 0;
+  try { last = Number(sessionStorage.getItem('fin_warm_at') || 0); } catch(e){}
+  if (Date.now() - last < 5 * 60 * 1000) return;
+  try { sessionStorage.setItem('fin_warm_at', String(Date.now())); } catch(e){}
+  ensureAllQuotes();
+}
+window.setTimeout(maybeWarm, 1500);
+
+/* ── 시작 ── */
+(function seed(){
+  /* 예전 시드(비트코인)는 한 번만 정리하고 삼성전자를 시드로 둔다. */
+  if (localStorage.getItem('fin_seed_kospi_all')) return;
+  if (localStorage.getItem('fin_watch_seed_btc')) localStorage.removeItem('fin_watch_seed_btc');
+  if (localStorage.getItem('fin_seed_kospi100')){
+    localStorage.setItem('fin_seed_kospi_all', '1');
+    return;
+  }
+  if (!watches().length){
+    localStorage.setItem('fin_watch_seed_samsung', JSON.stringify({
+      id: 'seed_samsung', sym: '005930', mkt: '한국주식',
+      target: '', memo: '코스피 시총 1위 · 반도체 대장'
+    }));
+  }
+  localStorage.setItem('fin_seed_kospi_all', '1');
+})();
+(function initStatic(){
+  var rows = $$('#board .row');
+  for (var i = 0; i < rows.length; i++){
+    var code = rows[i].getAttribute('data-key');
+    if (code) STATIC[code] = rows[i];
+  }
+})();
+$('#lDate').value = todayStr();
+renderSectors();
+renderConds();
+paint();
+fetchLive(false);
+setInterval(function(){ if (!document.hidden) fetchLive(false); }, 30000);
+})();
+</script>
+</body>
+</html>

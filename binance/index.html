@@ -1,0 +1,1815 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<script>
+(function(){
+  const origFetch = window.fetch;
+  let cached = null;
+  async function loadJson(){
+    if (!cached){
+      const r = await origFetch("./data.json?t=" + Date.now());
+      cached = await r.json();
+    }
+    return cached;
+  }
+  window.fetch = async function(input, init){
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url.includes("api/load") || url.includes("api/refresh") || url.includes("api/prices") || url.includes("api/coins") || url.includes("api/stocks")){
+      const d = await loadJson();
+      return new Response(JSON.stringify(d), {status: 200, headers: {"Content-Type": "application/json"}});
+    }
+    return origFetch.apply(this, arguments);
+  };
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>바이낸스 전체</title>
+<!-- v4: 바이낸스 USDT 무기한 코인 전체(약 500종목)
+     · 📋 1줄 리스트(100종목씩 더 보기) / 🟩 히트맵(섹터별 모자이크) · 🔎 검색
+     · ↗ 상위 97종목은 트뷰 정적 링크(1탭) · 나머지 전 종목은 티커 복사 시트(정적 링크 1개 공용)
+       (미니앱 한 페이지에 열 수 있는 주소가 100개까지라 97 + 1 = 98개로 맞춘다)
+     · 🔥 뉴스 모달 · ⭐ 관심종목 · 📝 매매일지 · 90초 자동 갱신 -->
+<style>
+:root{
+  --bg:#0b0e11; --bg2:#0f141a; --panel:#141a21; --panel2:#1a222b; --line:#242c36;
+  --ink:#eaecef; --dim:#8a94a2; --dim2:#5f6a78;
+  --yellow:#f0b90b; --yellow2:#ffd647;
+  --up:#f6465d; --up2:#ff7a8c; --down:#3b6fe0; --down2:#7aa0f5;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1200px 600px at 50% -300px, rgba(240,185,11,.09), transparent 70%),
+    var(--bg);
+  color:var(--ink);
+  font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+  font-size:14px; line-height:1.35;
+  padding-bottom:calc(78px + env(safe-area-inset-bottom));
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 12px}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--dim)}
+.hide{display:none !important}
+
+/* ── 헤더 ───────────────────────────────── */
+header.top{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
+  margin:0 -12px 8px;
+  background:linear-gradient(180deg,rgba(11,14,17,.96),rgba(11,14,17,.82) 70%,rgba(11,14,17,0));
+  backdrop-filter:blur(12px);
+}
+.brand{display:flex;align-items:baseline;gap:8px;min-width:0}
+.brand .coin{font-size:17px;line-height:1}
+.brand h1{
+  margin:0;font-family:"Barlow Condensed","Black Han Sans",sans-serif;
+  font-size:25px;letter-spacing:.02em;font-weight:700;
+  background:linear-gradient(100deg,var(--yellow2),var(--yellow) 60%,#c98d00);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  white-space:nowrap;
+}
+.brand .tag{
+  font-size:10px;color:var(--dim);border:1px solid var(--line);
+  padding:2px 6px;border-radius:999px;white-space:nowrap;
+}
+.live{
+  margin-left:auto;display:flex;align-items:center;gap:6px;
+  font-size:11px;color:var(--dim);font-family:"JetBrains Mono",monospace;white-space:nowrap;
+}
+.live .dot{width:6px;height:6px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 0 rgba(240,185,11,.6);animation:pulse 2.4s infinite}
+.live.off .dot{background:var(--dim2);animation:none;box-shadow:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(240,185,11,.55)}70%{box-shadow:0 0 0 7px rgba(240,185,11,0)}100%{box-shadow:0 0 0 0 rgba(240,185,11,0)}}
+
+/* ── 히어로(시장 온도) ─────────────────────── */
+.hero{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  background:linear-gradient(140deg,var(--panel2),var(--panel) 60%);
+  border:1px solid var(--line);border-radius:var(--r);
+  padding:12px 14px;margin-bottom:10px;
+  box-shadow:0 12px 26px -18px #000 inset;
+}
+.hero .k{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.04em;margin-bottom:3px}
+.hero .v{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.hero .v small{font-size:11px;color:var(--dim);font-weight:400;margin-left:3px}
+.hero .breadth{grid-column:1/-1}
+.bbar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--panel2);margin-top:6px}
+.bbar i{display:block;height:100%}
+.bbar .u{background:linear-gradient(90deg,var(--up),var(--up2))}
+.bbar .d{background:linear-gradient(90deg,var(--down2),var(--down))}
+.bbar .f{background:var(--dim2)}
+
+/* ── 보기 전환 / 필터 / 정렬 ───────────────── */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-bottom:8px}
+.vb{
+  width:100%;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--dim);
+  padding:10px 12px;border-radius:11px;font-size:13.5px;font-weight:600;
+  font-family:inherit;
+}
+.vb.on{background:rgba(240,185,11,.12);border-color:rgba(240,185,11,.5);color:var(--yellow2)}
+.mini{
+  border:1px solid var(--line);background:var(--panel);color:var(--dim);
+  width:32px;height:32px;border-radius:10px;font-size:14px;font-family:inherit;
+}
+.mini:active{color:var(--yellow);border-color:rgba(240,185,11,.5)}
+.mini.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px;overflow-x:visible;padding:0 0 6px;margin:0 -12px;padding-left:12px;padding-right:12px;min-width:0}
+.chip{
+  flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--dim);
+  padding:5px 9px;border-radius:999px;font-size:11.5px;font-family:inherit;white-space:nowrap;
+}
+.chip.on{background:var(--yellow);border-color:var(--yellow);color:#1b1400;font-weight:700}
+.chip.pick.on{background:var(--yellow2)}
+.chip .n{font-family:"JetBrains Mono",monospace;font-size:10.5px;opacity:.7;margin-left:4px}
+.condchips{display:flex;flex-direction:column;gap:5px;margin:0 0 8px;min-width:0}
+.condchips .chips{padding-bottom:0}
+.condchips .chip{font-size:11px;padding:4px 8px}
+.sortrow{display:flex;align-items:flex-start;gap:6px;margin:0 -12px 10px;padding:0 12px;min-width:0}
+.sortrow .chips{padding-bottom:0;margin:0;flex:1 1 auto;min-width:0}
+.dirbtn{
+  flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--yellow);
+  height:30px;padding:0 9px;border-radius:999px;font-size:11.5px;font-family:"JetBrains Mono",monospace;
+}
+
+/* ── 종목 행(리스트) ───────────────────────── */
+.list{display:flex;flex-direction:column;gap:6px;min-width:0}
+@media (min-width:700px){.list{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}}
+.row{
+  position:relative;display:flex;align-items:stretch;
+  background:linear-gradient(165deg,var(--panel2),var(--panel));
+  border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;
+  min-width:0;overflow:hidden;transition:border-color .15s;
+}
+.row.pick{border-left-color:var(--yellow)}
+.row.pick .sym::before{content:"★";color:var(--yellow);margin-right:3px;font-style:normal}
+.row.flash{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(240,185,11,.25)}
+.row .lnk{flex:1 1 auto;min-width:0;display:block;padding:8px 4px 7px 10px}
+.row .l1{display:flex;align-items:center;gap:6px;min-width:0}
+.row .nm{font-size:13.5px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:40%;min-width:0;flex:0 1 auto}
+.row .sym{font-family:"JetBrains Mono",monospace;font-style:normal;font-size:9.5px;color:var(--dim);
+  flex:0 0 auto;padding:1px 4px;border-radius:4px;background:var(--panel2)}
+.row .px{margin-left:auto;font-family:"JetBrains Mono",monospace;font-size:13.5px;font-weight:700;
+  letter-spacing:-.03em;white-space:nowrap;flex:0 0 auto}
+.row .px.sm{font-size:11.5px;letter-spacing:-.04em}
+.row .px.none{color:var(--dim2);font-size:10.5px;font-weight:600}
+.row .chg{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;padding:1.5px 5px;
+  border-radius:6px;background:var(--panel2);color:var(--dim);white-space:nowrap;flex:0 0 auto;
+  min-width:56px;text-align:right}
+.chg.up{color:var(--up);background:rgba(246,70,93,.12)}
+.chg.down{color:var(--down);background:rgba(59,111,224,.12)}
+.row .l2{display:flex;align-items:center;gap:5px;margin-top:5px;min-width:0;
+  font-size:9.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
+.row .l2 .cap{font-weight:700;color:var(--ink);opacity:.66;white-space:nowrap;flex:0 0 auto}
+.row .l2 .turn{font-family:"JetBrains Mono",monospace;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0}
+.row .l2 .tch{font-weight:700;padding:0 5px;border-radius:5px;background:var(--panel2);flex:0 0 auto;
+  color:var(--dim)}
+.tch.g0{background:rgba(59,111,224,.18);color:#9ec2ff}
+.tch.g1{background:rgba(59,111,224,.10);color:#8fb4ff}
+.tch.g2{background:var(--panel2);color:var(--dim)}
+.tch.g3{background:rgba(246,70,93,.12);color:#ff9aa8}
+.tch.g4{background:rgba(246,70,93,.20);color:#ff7c8f}
+.tch.gx{background:var(--panel2);color:var(--dim2)}
+.row .l2 .rsi{font-family:"JetBrains Mono",monospace;flex:0 0 auto}
+.rsi.hot{color:var(--up)}.rsi.cold{color:var(--down)}
+.row .l2 .kimp{font-family:"JetBrains Mono",monospace;font-weight:700;padding:0 4px;border-radius:5px;
+  background:var(--panel2);color:var(--dim);flex:0 0 auto}
+.kimp.pos{color:var(--up);background:rgba(246,70,93,.12)}
+.kimp.neg{color:var(--down);background:rgba(59,111,224,.12)}
+.row .l2 .bar{position:relative;flex:1 1 22px;min-width:14px;height:3px;border-radius:99px;
+  background:var(--panel2);overflow:hidden}
+.row .l2 .bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;
+  background:linear-gradient(90deg,rgba(240,185,11,.35),rgba(240,185,11,.75))}
+.row .l2 .bar i.up{background:linear-gradient(90deg,rgba(246,70,93,.35),rgba(246,70,93,.85))}
+.row .l2 .bar i.down{background:linear-gradient(90deg,rgba(59,111,224,.35),rgba(59,111,224,.85))}
+.row.nodata{opacity:.62}
+.row .acts{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:2px;align-content:center;
+  padding:4px 5px 4px 3px;border-left:1px dashed var(--line);width:62px}
+.row .acts button,.row .acts a{height:21px;border-radius:6px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--dim);font-size:11px;line-height:1;cursor:pointer;padding:0;
+  display:flex;align-items:center;justify-content:center;text-decoration:none;font-family:inherit}
+.row .acts .ch{grid-column:1/-1;color:var(--yellow);border-color:rgba(240,185,11,.45);
+  background:rgba(240,185,11,.08);font-size:12px;font-weight:800}
+.row .acts .st.on{color:var(--yellow2);border-color:rgba(240,185,11,.55);background:rgba(240,185,11,.18)}
+.row .acts .nb{color:var(--yellow)}
+
+/* ── 히트맵(모자이크) ──────────────────────── */
+.hint{margin:2px 2px 10px;font-size:11px;color:var(--dim);line-height:1.5}
+.hint b{color:var(--yellow);font-weight:600}
+.hgroup{margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.hgroup>header{display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--panel2)}
+.hgroup>header h2{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.hgroup>header .hcount{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--dim)}
+.hgroup>header .hsum{margin-left:auto;font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--dim)}
+.hcanvas{position:relative;width:100%;display:block}
+.htile{
+  position:absolute;overflow:hidden;
+  border:1px solid rgba(11,14,17,.9);border-radius:5px;
+  color:#fff;transition:filter .12s;
+}
+.htile .hlink{
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+  align-items:center;gap:1px;text-decoration:none;color:inherit;padding:2px;
+}
+.htile .hlink:active{filter:brightness(1.35)}
+.htile .hmenu{
+  position:absolute;top:1px;right:1px;width:16px;height:14px;line-height:12px;
+  padding:0;border:0;border-radius:3px;background:rgba(0,0,0,.35);color:#fff;
+  font-size:10px;font-family:inherit;opacity:.55;
+}
+.htile .hmenu:active{opacity:1;background:rgba(0,0,0,.6)}
+.htile.tiny .hmenu{display:none}
+.htile b{font-family:"JetBrains Mono",monospace;font-size:11.5px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.htile i{font-style:normal;font-family:"JetBrains Mono",monospace;font-size:10.5px;opacity:.95;line-height:1.1}
+.htile .hn{font-size:9px;opacity:.6;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.htile.tiny b{font-size:9px}
+.htile.tiny i,.htile.tiny .hn{display:none}
+.hup1{background:linear-gradient(150deg,#5c1f2a,#43151d)}   /* +0~2% */
+.hup2{background:linear-gradient(150deg,#8c2637,#69192a)}   /* +2~5% */
+.hup3{background:linear-gradient(150deg,#c02f45,#8f1c31)}   /* +5~10% */
+.hup4{background:linear-gradient(150deg,#f6465d,#b82740)}   /* +10%↑ */
+.hdn1{background:linear-gradient(150deg,#1c2c4e,#131f38)}
+.hdn2{background:linear-gradient(150deg,#24406f,#182b4c)}
+.hdn3{background:linear-gradient(150deg,#2f57a0,#1e3a70)}
+.hdn4{background:linear-gradient(150deg,#3b6fe0,#24499a)}
+.hfl{background:linear-gradient(150deg,#2a323c,#1f262e);color:var(--dim)}
+
+/* ── 관심종목 / 매매일지 ───────────────────── */
+.secttl{display:flex;align-items:center;gap:8px;margin:6px 2px 10px}
+.secttl h2{margin:0;font-size:15px;font-weight:700}
+.secttl .n{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--dim)}
+.wrow{
+  display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:7px;
+  background:linear-gradient(165deg,var(--panel2),var(--panel));
+}
+.wrow .ws{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:13px}
+.wrow .wn{font-size:10.5px;color:var(--dim)}
+.wrow .wp{font-family:"JetBrains Mono",monospace;font-size:13px;text-align:right}
+.wrow .wc{font-family:"JetBrains Mono",monospace;font-size:11.5px;text-align:right;min-width:58px}
+.wrow .x{border:1px solid var(--line);background:transparent;color:var(--dim2);border-radius:8px;width:26px;height:26px;font-size:13px;font-family:inherit}
+.empty{color:var(--dim2);font-size:12px;text-align:center;padding:26px 10px;border:1px dashed var(--line);border-radius:12px}
+.jform{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.jform input,.jform select,.jform textarea{
+  width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);
+  font-family:inherit;font-size:13px;padding:9px 10px;
+}
+.jform input::placeholder{color:var(--dim2)}
+.jform .full{grid-column:1/-1}
+.jform button{
+  grid-column:1/-1;border:0;border-radius:10px;background:var(--yellow);color:#1b1400;
+  font-family:inherit;font-weight:700;font-size:13px;padding:11px;
+}
+.jrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:7px;background:var(--panel)}
+.jrow .jt{display:flex;align-items:center;gap:8px;font-size:12px}
+.jrow .side{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px}
+.jrow .side.buy{color:var(--up);background:rgba(246,70,93,.14)}
+.jrow .side.sell{color:var(--down);background:rgba(59,111,224,.14)}
+.jrow .jd{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--dim2);margin-left:auto}
+.jrow .jm{display:flex;gap:8px;font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--dim);margin-top:5px;flex-wrap:wrap}
+.jrow .x{float:right;border:0;background:transparent;color:var(--dim2);font-size:14px}
+
+/* ── 하단 탭 ──────────────────────────────── */
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:45;
+  display:flex;justify-content:space-around;align-items:center;
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(11,14,17,.94);backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+}
+.tabbar button{
+  flex:1;border:0;background:transparent;color:var(--dim2);
+  font-family:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px;
+}
+.tabbar button .ic{font-size:17px;line-height:1}
+.tabbar button.on{color:var(--yellow)}
+
+/* ── 뉴스 시트 ─────────────────────────────── */
+.sheet{
+  position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;
+  background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .18s;
+}
+.sheet.open{opacity:1;pointer-events:auto}
+.sheet .panel{
+  width:100%;max-height:82vh;overflow:auto;
+  background:var(--bg2);border-top:1px solid var(--line);
+  border-radius:18px 18px 0 0;padding:8px 14px calc(18px + env(safe-area-inset-bottom));
+  transform:translateY(18px);transition:transform .18s;
+}
+.sheet.open .panel{transform:translateY(0)}
+.sheet .grab{width:38px;height:4px;border-radius:99px;background:var(--line);margin:4px auto 12px}
+.sheet .sh{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.sheet .sh b{font-family:"JetBrains Mono",monospace;font-size:16px}
+.sheet .sh span{font-size:12px;color:var(--dim)}
+.sheet .sh .x{margin-left:auto;border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:8px;width:28px;height:28px;font-size:14px;font-family:inherit}
+.sheet .sub{font-size:10.5px;color:var(--dim2);margin-bottom:10px}
+.tacts{display:flex;gap:7px;margin-top:6px}
+.tact{
+  flex:1;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+  border-radius:11px;padding:12px 4px;font-family:inherit;font-size:12px;font-weight:600;
+}
+.tact.on{color:var(--yellow2);border-color:rgba(240,185,11,.5);background:rgba(240,185,11,.14)}
+.news-item{padding:9px 0;border-top:1px solid var(--line)}
+.news-item h3{margin:0 0 3px;font-size:13px;font-weight:600;line-height:1.35}
+.news-item .m{font-size:10.5px;color:var(--dim2);font-family:"JetBrains Mono",monospace}
+.news-item p{margin:4px 0 0;font-size:11.5px;color:var(--dim);line-height:1.45}
+.news-empty{color:var(--dim2);font-size:12px;text-align:center;padding:28px 0}
+.sheet .foot{margin-top:12px;font-size:10.5px;color:var(--dim2);text-align:center;line-height:1.5}
+
+/* 좁은 화면 */
+@media (max-width:392px){
+  .brand h1{font-size:22px}
+  .brand .tag{display:none}
+  .hero{padding:10px 12px;gap:8px}
+  .hero .v{font-size:17px}
+}
+
+/* 넓은 화면 */
+@media (min-width:720px){
+  .hero{grid-template-columns:repeat(4,1fr)}
+  .hero .breadth{grid-column:auto}
+}
+
+/* ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ────────── */
+.tvtick{display:block;margin:10px 0 8px;padding:13px 12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--bg2);color:var(--ink);
+  font-family:"JetBrains Mono",monospace;font-size:16.5px;font-weight:800;letter-spacing:-.02em;
+  text-align:center;overflow-wrap:anywhere;
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.tvtick::selection{background:var(--yellow);color:var(--bg)}
+.tvstat{margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:12px;font-weight:700;
+  line-height:1.45;text-align:center;background:rgba(240,185,11,.12);color:var(--yellow2);
+  overflow-wrap:anywhere}
+.tvstat.warn{background:rgba(246,70,93,.14);color:var(--up2)}
+.tvhow{font-size:11px;color:var(--dim);line-height:1.6;margin:0;padding-left:17px}
+.tvhow li{margin-bottom:2px}
+.tvhow b{color:var(--ink);opacity:.8}
+.tacts a.tact{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.tact.tv-open{background:var(--yellow);border-color:var(--yellow);color:var(--bg);font-weight:800}
+.row .acts .ch.alt{font-size:12px}
+
+/* ── 전체 종목 확장(v4) ─────────────────────── */
+.meta{margin:0 2px 8px;font-size:10.5px;color:var(--dim2);line-height:1.45}
+.searchrow{margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.searchrow input{
+  flex:1 1 auto;min-width:0;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  color:var(--ink);font-family:inherit;font-size:13px;padding:10px 12px;
+}
+.searchrow .mini{flex:0 0 auto;width:44px;height:44px;font-size:16px}
+.searchrow input::placeholder{color:var(--dim2)}
+.more{
+  display:block;width:100%;margin:10px 0 4px;padding:12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);color:var(--dim);font-family:inherit;
+  font-size:12.5px;font-weight:600;
+}
+.more:active{border-color:rgba(240,185,11,.5);color:var(--yellow2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="coin">🟡</span><h1>바이낸스 전체</h1><span class="tag">USDT 무기한</span></div>
+    <div class="live" id="live"><span class="dot"></span><span id="stamp">–</span></div>
+  </header>
+
+  <section class="hero">
+    <div><span class="k">24h 거래대금</span><b class="v" id="hTurn">–<small>USDT</small></b></div>
+    <div><span class="k">상승 · 보합 · 하락 / 전체</span><b class="v" id="hBreadth" style="font-size:12px;">–</b></div>
+    <div><span class="k">테크니컬 매수</span><b class="v" id="hTech">–</b></div>
+    <div><span class="k">오늘 최고 상승</span><b class="v" id="hTop">–</b></div>
+    <div class="breadth"><span class="k">시장 온도</span>
+      <div class="bbar"><i class="u" id="bU"></i><i class="f" id="bF"></i><i class="d" id="bD"></i></div>
+    </div>
+  </section>
+
+  <div class="modes" id="modeRow">
+    <button class="vb on" type="button" data-view="list">📋 리스트</button>
+    <button class="vb" type="button" data-view="heat">🟩 히트맵</button>
+  </div>
+
+  <div class="searchrow">
+    <input id="q" type="search" placeholder="코인 검색 (이름 · 심볼)" autocomplete="off" enterkeyhint="search">
+    <button class="mini" type="button" id="refreshBtn" title="새로고침">↻</button>
+  </div>
+
+  <div class="chips" id="secChips"></div>
+  <div id="condChips" class="condchips">
+    <div class="chips" id="condChg"></div>
+    <div class="chips" id="condTech"></div>
+    <div class="chips" id="condTurn"></div>
+    <div class="chips" id="condMcap"></div>
+  </div>
+  <div class="sortrow" id="sortRow">
+    <div class="chips" id="sortChips"></div>
+    <button class="dirbtn" type="button" id="dirBtn">↓</button>
+  </div>
+  <div class="meta" id="meta">코인 목록을 불러오는 중…</div>
+
+  <main id="listView">
+    <div class="list" id="board">
+      <div class="row pick" data-key="BTCUSDT.P" data-base="BTC" data-sector="메이저(L1)" data-pick="1" data-tick="BTC" data-name="비트코인" data-i="0" title="⭐ 시장 기준점 · 24h 거래대금 1위"><div class="lnk"><span class="l1"><b class="nm">비트코인</b><em class="sym">BTC</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BTCUSDT.P/" aria-label="비트코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BTCUSDT.P" aria-label="비트코인 뉴스">🔥</button><button class="st" type="button" data-key="BTCUSDT.P" aria-label="비트코인 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="ETHUSDT.P" data-base="ETH" data-sector="메이저(L1)" data-pick="1" data-tick="ETH" data-name="이더리움" data-i="1" title="⭐ 메이저 L1 · 거래대금 2위"><div class="lnk"><span class="l1"><b class="nm">이더리움</b><em class="sym">ETH</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ETHUSDT.P/" aria-label="이더리움 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ETHUSDT.P" aria-label="이더리움 뉴스">🔥</button><button class="st" type="button" data-key="ETHUSDT.P" aria-label="이더리움 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="SOLUSDT.P" data-base="SOL" data-sector="메이저(L1)" data-pick="1" data-tick="SOL" data-name="솔라나" data-i="2" title="⭐ 메이저 L1 · 거래대금 3위"><div class="lnk"><span class="l1"><b class="nm">솔라나</b><em class="sym">SOL</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-SOLUSDT.P/" aria-label="솔라나 바이낸스 차트">↗</a><button class="nb" type="button" data-key="SOLUSDT.P" aria-label="솔라나 뉴스">🔥</button><button class="st" type="button" data-key="SOLUSDT.P" aria-label="솔라나 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="ZECUSDT.P" data-base="ZEC" data-sector="프라이버시/결제" data-pick="1" data-tick="ZEC" data-name="지캐시" data-i="3" title="⭐ 프라이버시 대장 · 시총 11위"><div class="lnk"><span class="l1"><b class="nm">지캐시</b><em class="sym">ZEC</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ZECUSDT.P/" aria-label="지캐시 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ZECUSDT.P" aria-label="지캐시 뉴스">🔥</button><button class="st" type="button" data-key="ZECUSDT.P" aria-label="지캐시 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="XRPUSDT.P" data-base="XRP" data-sector="메이저(L1)" data-pick="1" data-tick="XRP" data-name="리플" data-i="4" title="⭐ 메이저 L1 · 시총 6위"><div class="lnk"><span class="l1"><b class="nm">리플</b><em class="sym">XRP</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-XRPUSDT.P/" aria-label="리플 바이낸스 차트">↗</a><button class="nb" type="button" data-key="XRPUSDT.P" aria-label="리플 뉴스">🔥</button><button class="st" type="button" data-key="XRPUSDT.P" aria-label="리플 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="HYPEUSDT.P" data-base="HYPE" data-sector="DeFi/RWA" data-pick="1" data-tick="HYPE" data-name="하이퍼리퀴드" data-i="5" title="⭐ 무기한 DEX 대장 · 시총 10위"><div class="lnk"><span class="l1"><b class="nm">하이퍼리퀴드</b><em class="sym">HYPE</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-HYPEUSDT.P/" aria-label="하이퍼리퀴드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="HYPEUSDT.P" aria-label="하이퍼리퀴드 뉴스">🔥</button><button class="st" type="button" data-key="HYPEUSDT.P" aria-label="하이퍼리퀴드 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="NOTUSDT.P" data-base="NOT" data-sector="밈/커뮤니티" data-pick="1" data-tick="NOT" data-name="낫코인" data-i="6" title="⭐ 밈 급등 상위 · 거래대금 16위"><div class="lnk"><span class="l1"><b class="nm">낫코인</b><em class="sym">NOT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-NOTUSDT.P/" aria-label="낫코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="NOTUSDT.P" aria-label="낫코인 뉴스">🔥</button><button class="st" type="button" data-key="NOTUSDT.P" aria-label="낫코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="INITUSDT.P" data-base="INIT" data-sector="L2/인프라" data-pick="0" data-tick="INIT" data-name="이니시아" data-i="7"><div class="lnk"><span class="l1"><b class="nm">이니시아</b><em class="sym">INIT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-INITUSDT.P/" aria-label="이니시아 바이낸스 차트">↗</a><button class="nb" type="button" data-key="INITUSDT.P" aria-label="이니시아 뉴스">🔥</button><button class="st" type="button" data-key="INITUSDT.P" aria-label="이니시아 관심종목">☆</button></span></div>
+      <div class="row" data-key="JASMYUSDT.P" data-base="JASMY" data-sector="AI/데이터" data-pick="0" data-tick="JASMY" data-name="자스미" data-i="8"><div class="lnk"><span class="l1"><b class="nm">자스미</b><em class="sym">JASMY</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-JASMYUSDT.P/" aria-label="자스미 바이낸스 차트">↗</a><button class="nb" type="button" data-key="JASMYUSDT.P" aria-label="자스미 뉴스">🔥</button><button class="st" type="button" data-key="JASMYUSDT.P" aria-label="자스미 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="1000PEPEUSDT.P" data-base="1000PEPE" data-sector="밈/커뮤니티" data-pick="1" data-tick="PEPE" data-name="페페" data-i="9" title="⭐ 밈 대장 · 1000PEPE 무기한"><div class="lnk"><span class="l1"><b class="nm">페페</b><em class="sym">PEPE</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-1000PEPEUSDT.P/" aria-label="페페 바이낸스 차트">↗</a><button class="nb" type="button" data-key="1000PEPEUSDT.P" aria-label="페페 뉴스">🔥</button><button class="st" type="button" data-key="1000PEPEUSDT.P" aria-label="페페 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="DOGEUSDT.P" data-base="DOGE" data-sector="밈/커뮤니티" data-pick="1" data-tick="DOGE" data-name="도지코인" data-i="10" title="⭐ 밈 대장 · 시총 14위"><div class="lnk"><span class="l1"><b class="nm">도지코인</b><em class="sym">DOGE</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-DOGEUSDT.P/" aria-label="도지코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="DOGEUSDT.P" aria-label="도지코인 뉴스">🔥</button><button class="st" type="button" data-key="DOGEUSDT.P" aria-label="도지코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="POWERUSDT.P" data-base="POWER" data-sector="DeFi/RWA" data-pick="0" data-tick="POWER" data-name="파워프로토콜" data-i="11"><div class="lnk"><span class="l1"><b class="nm">파워프로토콜</b><em class="sym">POWER</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-POWERUSDT.P/" aria-label="파워프로토콜 바이낸스 차트">↗</a><button class="nb" type="button" data-key="POWERUSDT.P" aria-label="파워프로토콜 뉴스">🔥</button><button class="st" type="button" data-key="POWERUSDT.P" aria-label="파워프로토콜 관심종목">☆</button></span></div>
+      <div class="row" data-key="OUSDT.P" data-base="O" data-sector="DeFi/RWA" data-pick="0" data-tick="O" data-name="o1.exchange" data-i="12"><div class="lnk"><span class="l1"><b class="nm">o1.exchange</b><em class="sym">O</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-OUSDT.P/" aria-label="o1.exchange 바이낸스 차트">↗</a><button class="nb" type="button" data-key="OUSDT.P" aria-label="o1.exchange 뉴스">🔥</button><button class="st" type="button" data-key="OUSDT.P" aria-label="o1.exchange 관심종목">☆</button></span></div>
+      <div class="row" data-key="FRAXUSDT.P" data-base="FRAX" data-sector="DeFi/RWA" data-pick="0" data-tick="FRAX" data-name="프락스" data-i="13"><div class="lnk"><span class="l1"><b class="nm">프락스</b><em class="sym">FRAX</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-FRAXUSDT.P/" aria-label="프락스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="FRAXUSDT.P" aria-label="프락스 뉴스">🔥</button><button class="st" type="button" data-key="FRAXUSDT.P" aria-label="프락스 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="ENAUSDT.P" data-base="ENA" data-sector="DeFi/RWA" data-pick="1" data-tick="ENA" data-name="에테나" data-i="14" title="⭐ 합성 달러 대장 · 시총 47위"><div class="lnk"><span class="l1"><b class="nm">에테나</b><em class="sym">ENA</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ENAUSDT.P/" aria-label="에테나 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ENAUSDT.P" aria-label="에테나 뉴스">🔥</button><button class="st" type="button" data-key="ENAUSDT.P" aria-label="에테나 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="BNBUSDT.P" data-base="BNB" data-sector="메이저(L1)" data-pick="1" data-tick="BNB" data-name="바이낸스코인" data-i="15" title="⭐ 바이낸스 자체 토큰 · 시총 5위"><div class="lnk"><span class="l1"><b class="nm">바이낸스코인</b><em class="sym">BNB</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BNBUSDT.P/" aria-label="바이낸스코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BNBUSDT.P" aria-label="바이낸스코인 뉴스">🔥</button><button class="st" type="button" data-key="BNBUSDT.P" aria-label="바이낸스코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="CLOUSDT.P" data-base="CLO" data-sector="DeFi/RWA" data-pick="0" data-tick="CLO" data-name="클로비스" data-i="16"><div class="lnk"><span class="l1"><b class="nm">클로비스</b><em class="sym">CLO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-CLOUSDT.P/" aria-label="클로비스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="CLOUSDT.P" aria-label="클로비스 뉴스">🔥</button><button class="st" type="button" data-key="CLOUSDT.P" aria-label="클로비스 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="WLDUSDT.P" data-base="WLD" data-sector="AI/데이터" data-pick="1" data-tick="WLD" data-name="월드코인" data-i="17" title="⭐ AI/데이터 · 거래대금 상위"><div class="lnk"><span class="l1"><b class="nm">월드코인</b><em class="sym">WLD</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-WLDUSDT.P/" aria-label="월드코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="WLDUSDT.P" aria-label="월드코인 뉴스">🔥</button><button class="st" type="button" data-key="WLDUSDT.P" aria-label="월드코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="RIVERUSDT.P" data-base="RIVER" data-sector="DeFi/RWA" data-pick="0" data-tick="RIVER" data-name="리버" data-i="18"><div class="lnk"><span class="l1"><b class="nm">리버</b><em class="sym">RIVER</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-RIVERUSDT.P/" aria-label="리버 바이낸스 차트">↗</a><button class="nb" type="button" data-key="RIVERUSDT.P" aria-label="리버 뉴스">🔥</button><button class="st" type="button" data-key="RIVERUSDT.P" aria-label="리버 관심종목">☆</button></span></div>
+      <div class="row" data-key="NEARUSDT.P" data-base="NEAR" data-sector="메이저(L1)" data-pick="0" data-tick="NEAR" data-name="니어프로토콜" data-i="19"><div class="lnk"><span class="l1"><b class="nm">니어프로토콜</b><em class="sym">NEAR</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-NEARUSDT.P/" aria-label="니어프로토콜 바이낸스 차트">↗</a><button class="nb" type="button" data-key="NEARUSDT.P" aria-label="니어프로토콜 뉴스">🔥</button><button class="st" type="button" data-key="NEARUSDT.P" aria-label="니어프로토콜 관심종목">☆</button></span></div>
+      <div class="row" data-key="BTWUSDT.P" data-base="BTW" data-sector="L2/인프라" data-pick="0" data-tick="BTW" data-name="비트웨이" data-i="20"><div class="lnk"><span class="l1"><b class="nm">비트웨이</b><em class="sym">BTW</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BTWUSDT.P/" aria-label="비트웨이 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BTWUSDT.P" aria-label="비트웨이 뉴스">🔥</button><button class="st" type="button" data-key="BTWUSDT.P" aria-label="비트웨이 관심종목">☆</button></span></div>
+      <div class="row" data-key="CAPUSDT.P" data-base="CAP" data-sector="DeFi/RWA" data-pick="0" data-tick="CAP" data-name="캡" data-i="21"><div class="lnk"><span class="l1"><b class="nm">캡</b><em class="sym">CAP</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-CAPUSDT.P/" aria-label="캡 바이낸스 차트">↗</a><button class="nb" type="button" data-key="CAPUSDT.P" aria-label="캡 뉴스">🔥</button><button class="st" type="button" data-key="CAPUSDT.P" aria-label="캡 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="LINKUSDT.P" data-base="LINK" data-sector="L2/인프라" data-pick="1" data-tick="LINK" data-name="체인링크" data-i="22" title="⭐ 오라클 대장 · 시총 16위"><div class="lnk"><span class="l1"><b class="nm">체인링크</b><em class="sym">LINK</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-LINKUSDT.P/" aria-label="체인링크 바이낸스 차트">↗</a><button class="nb" type="button" data-key="LINKUSDT.P" aria-label="체인링크 뉴스">🔥</button><button class="st" type="button" data-key="LINKUSDT.P" aria-label="체인링크 관심종목">☆</button></span></div>
+      <div class="row" data-key="ADAUSDT.P" data-base="ADA" data-sector="메이저(L1)" data-pick="0" data-tick="ADA" data-name="카르다노" data-i="23"><div class="lnk"><span class="l1"><b class="nm">카르다노</b><em class="sym">ADA</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ADAUSDT.P/" aria-label="카르다노 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ADAUSDT.P" aria-label="카르다노 뉴스">🔥</button><button class="st" type="button" data-key="ADAUSDT.P" aria-label="카르다노 관심종목">☆</button></span></div>
+      <div class="row" data-key="FILUSDT.P" data-base="FIL" data-sector="L2/인프라" data-pick="0" data-tick="FIL" data-name="파일코인" data-i="24"><div class="lnk"><span class="l1"><b class="nm">파일코인</b><em class="sym">FIL</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-FILUSDT.P/" aria-label="파일코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="FILUSDT.P" aria-label="파일코인 뉴스">🔥</button><button class="st" type="button" data-key="FILUSDT.P" aria-label="파일코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="SUIUSDT.P" data-base="SUI" data-sector="메이저(L1)" data-pick="0" data-tick="SUI" data-name="수이" data-i="25"><div class="lnk"><span class="l1"><b class="nm">수이</b><em class="sym">SUI</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-SUIUSDT.P/" aria-label="수이 바이낸스 차트">↗</a><button class="nb" type="button" data-key="SUIUSDT.P" aria-label="수이 뉴스">🔥</button><button class="st" type="button" data-key="SUIUSDT.P" aria-label="수이 관심종목">☆</button></span></div>
+      <div class="row" data-key="STRKUSDT.P" data-base="STRK" data-sector="L2/인프라" data-pick="0" data-tick="STRK" data-name="스타크넷" data-i="26"><div class="lnk"><span class="l1"><b class="nm">스타크넷</b><em class="sym">STRK</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-STRKUSDT.P/" aria-label="스타크넷 바이낸스 차트">↗</a><button class="nb" type="button" data-key="STRKUSDT.P" aria-label="스타크넷 뉴스">🔥</button><button class="st" type="button" data-key="STRKUSDT.P" aria-label="스타크넷 관심종목">☆</button></span></div>
+      <div class="row" data-key="LTCUSDT.P" data-base="LTC" data-sector="프라이버시/결제" data-pick="0" data-tick="LTC" data-name="라이트코인" data-i="27"><div class="lnk"><span class="l1"><b class="nm">라이트코인</b><em class="sym">LTC</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-LTCUSDT.P/" aria-label="라이트코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="LTCUSDT.P" aria-label="라이트코인 뉴스">🔥</button><button class="st" type="button" data-key="LTCUSDT.P" aria-label="라이트코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="TRUMPUSDT.P" data-base="TRUMP" data-sector="밈/커뮤니티" data-pick="0" data-tick="TRUMP" data-name="오피셜트럼프" data-i="28"><div class="lnk"><span class="l1"><b class="nm">오피셜트럼프</b><em class="sym">TRUMP</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-TRUMPUSDT.P/" aria-label="오피셜트럼프 바이낸스 차트">↗</a><button class="nb" type="button" data-key="TRUMPUSDT.P" aria-label="오피셜트럼프 뉴스">🔥</button><button class="st" type="button" data-key="TRUMPUSDT.P" aria-label="오피셜트럼프 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="AAVEUSDT.P" data-base="AAVE" data-sector="DeFi/RWA" data-pick="1" data-tick="AAVE" data-name="에이브" data-i="29" title="⭐ 렌딩 대장 · 시총 53위"><div class="lnk"><span class="l1"><b class="nm">에이브</b><em class="sym">AAVE</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-AAVEUSDT.P/" aria-label="에이브 바이낸스 차트">↗</a><button class="nb" type="button" data-key="AAVEUSDT.P" aria-label="에이브 뉴스">🔥</button><button class="st" type="button" data-key="AAVEUSDT.P" aria-label="에이브 관심종목">☆</button></span></div>
+      <div class="row" data-key="EGLDUSDT.P" data-base="EGLD" data-sector="메이저(L1)" data-pick="0" data-tick="EGLD" data-name="멀티버스X" data-i="30"><div class="lnk"><span class="l1"><b class="nm">멀티버스X</b><em class="sym">EGLD</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-EGLDUSDT.P/" aria-label="멀티버스X 바이낸스 차트">↗</a><button class="nb" type="button" data-key="EGLDUSDT.P" aria-label="멀티버스X 뉴스">🔥</button><button class="st" type="button" data-key="EGLDUSDT.P" aria-label="멀티버스X 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="TAOUSDT.P" data-base="TAO" data-sector="AI/데이터" data-pick="1" data-tick="TAO" data-name="비트텐서" data-i="31" title="⭐ AI 섹터 대표 · 시총 42위"><div class="lnk"><span class="l1"><b class="nm">비트텐서</b><em class="sym">TAO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-TAOUSDT.P/" aria-label="비트텐서 바이낸스 차트">↗</a><button class="nb" type="button" data-key="TAOUSDT.P" aria-label="비트텐서 뉴스">🔥</button><button class="st" type="button" data-key="TAOUSDT.P" aria-label="비트텐서 관심종목">☆</button></span></div>
+      <div class="row" data-key="EDENUSDT.P" data-base="EDEN" data-sector="DeFi/RWA" data-pick="0" data-tick="EDEN" data-name="오픈에덴" data-i="32"><div class="lnk"><span class="l1"><b class="nm">오픈에덴</b><em class="sym">EDEN</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-EDENUSDT.P/" aria-label="오픈에덴 바이낸스 차트">↗</a><button class="nb" type="button" data-key="EDENUSDT.P" aria-label="오픈에덴 뉴스">🔥</button><button class="st" type="button" data-key="EDENUSDT.P" aria-label="오픈에덴 관심종목">☆</button></span></div>
+      <div class="row" data-key="UNIUSDT.P" data-base="UNI" data-sector="DeFi/RWA" data-pick="0" data-tick="UNI" data-name="유니스왑" data-i="33"><div class="lnk"><span class="l1"><b class="nm">유니스왑</b><em class="sym">UNI</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-UNIUSDT.P/" aria-label="유니스왑 바이낸스 차트">↗</a><button class="nb" type="button" data-key="UNIUSDT.P" aria-label="유니스왑 뉴스">🔥</button><button class="st" type="button" data-key="UNIUSDT.P" aria-label="유니스왑 관심종목">☆</button></span></div>
+      <div class="row" data-key="FIGHTUSDT.P" data-base="FIGHT" data-sector="밈/커뮤니티" data-pick="0" data-tick="FIGHT" data-name="파이트" data-i="34"><div class="lnk"><span class="l1"><b class="nm">파이트</b><em class="sym">FIGHT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-FIGHTUSDT.P/" aria-label="파이트 바이낸스 차트">↗</a><button class="nb" type="button" data-key="FIGHTUSDT.P" aria-label="파이트 뉴스">🔥</button><button class="st" type="button" data-key="FIGHTUSDT.P" aria-label="파이트 관심종목">☆</button></span></div>
+      <div class="row" data-key="AVAXUSDT.P" data-base="AVAX" data-sector="메이저(L1)" data-pick="0" data-tick="AVAX" data-name="아발란체" data-i="35"><div class="lnk"><span class="l1"><b class="nm">아발란체</b><em class="sym">AVAX</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-AVAXUSDT.P/" aria-label="아발란체 바이낸스 차트">↗</a><button class="nb" type="button" data-key="AVAXUSDT.P" aria-label="아발란체 뉴스">🔥</button><button class="st" type="button" data-key="AVAXUSDT.P" aria-label="아발란체 관심종목">☆</button></span></div>
+      <div class="row" data-key="PUMPUSDT.P" data-base="PUMP" data-sector="DeFi/RWA" data-pick="0" data-tick="PUMP" data-name="펌프펀" data-i="36"><div class="lnk"><span class="l1"><b class="nm">펌프펀</b><em class="sym">PUMP</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-PUMPUSDT.P/" aria-label="펌프펀 바이낸스 차트">↗</a><button class="nb" type="button" data-key="PUMPUSDT.P" aria-label="펌프펀 뉴스">🔥</button><button class="st" type="button" data-key="PUMPUSDT.P" aria-label="펌프펀 관심종목">☆</button></span></div>
+      <div class="row" data-key="BLESSUSDT.P" data-base="BLESS" data-sector="L2/인프라" data-pick="0" data-tick="BLESS" data-name="블레스" data-i="37"><div class="lnk"><span class="l1"><b class="nm">블레스</b><em class="sym">BLESS</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BLESSUSDT.P/" aria-label="블레스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BLESSUSDT.P" aria-label="블레스 뉴스">🔥</button><button class="st" type="button" data-key="BLESSUSDT.P" aria-label="블레스 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="XMRUSDT.P" data-base="XMR" data-sector="프라이버시/결제" data-pick="1" data-tick="XMR" data-name="모네로" data-i="38" title="⭐ 프라이버시 대장 · 시총 15위"><div class="lnk"><span class="l1"><b class="nm">모네로</b><em class="sym">XMR</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-XMRUSDT.P/" aria-label="모네로 바이낸스 차트">↗</a><button class="nb" type="button" data-key="XMRUSDT.P" aria-label="모네로 뉴스">🔥</button><button class="st" type="button" data-key="XMRUSDT.P" aria-label="모네로 관심종목">☆</button></span></div>
+      <div class="row" data-key="SIRENUSDT.P" data-base="SIREN" data-sector="AI/데이터" data-pick="0" data-tick="SIREN" data-name="사이렌" data-i="39"><div class="lnk"><span class="l1"><b class="nm">사이렌</b><em class="sym">SIREN</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-SIRENUSDT.P/" aria-label="사이렌 바이낸스 차트">↗</a><button class="nb" type="button" data-key="SIRENUSDT.P" aria-label="사이렌 뉴스">🔥</button><button class="st" type="button" data-key="SIRENUSDT.P" aria-label="사이렌 관심종목">☆</button></span></div>
+      <div class="row" data-key="LITUSDT.P" data-base="LIT" data-sector="DeFi/RWA" data-pick="0" data-tick="LIT" data-name="라이터" data-i="40"><div class="lnk"><span class="l1"><b class="nm">라이터</b><em class="sym">LIT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-LITUSDT.P/" aria-label="라이터 바이낸스 차트">↗</a><button class="nb" type="button" data-key="LITUSDT.P" aria-label="라이터 뉴스">🔥</button><button class="st" type="button" data-key="LITUSDT.P" aria-label="라이터 관심종목">☆</button></span></div>
+      <div class="row" data-key="FARTCOINUSDT.P" data-base="FARTCOIN" data-sector="밈/커뮤니티" data-pick="0" data-tick="FARTCOIN" data-name="파트코인" data-i="41"><div class="lnk"><span class="l1"><b class="nm">파트코인</b><em class="sym">FARTCOIN</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-FARTCOINUSDT.P/" aria-label="파트코인 바이낸스 차트">↗</a><button class="nb" type="button" data-key="FARTCOINUSDT.P" aria-label="파트코인 뉴스">🔥</button><button class="st" type="button" data-key="FARTCOINUSDT.P" aria-label="파트코인 관심종목">☆</button></span></div>
+      <div class="row" data-key="AKEUSDT.P" data-base="AKE" data-sector="기타" data-pick="0" data-tick="AKE" data-name="AKE" data-i="42"><div class="lnk"><span class="l1"><b class="nm">AKE</b><em class="sym">AKE</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-AKEUSDT.P/" aria-label="AKE 바이낸스 차트">↗</a><button class="nb" type="button" data-key="AKEUSDT.P" aria-label="AKE 뉴스">🔥</button><button class="st" type="button" data-key="AKEUSDT.P" aria-label="AKE 관심종목">☆</button></span></div>
+      <div class="row" data-key="JELLYJELLYUSDT.P" data-base="JELLYJELLY" data-sector="밈/커뮤니티" data-pick="0" data-tick="JELLYJELLY" data-name="젤리젤리" data-i="43"><div class="lnk"><span class="l1"><b class="nm">젤리젤리</b><em class="sym">JELLYJELLY</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-JELLYJELLYUSDT.P/" aria-label="젤리젤리 바이낸스 차트">↗</a><button class="nb" type="button" data-key="JELLYJELLYUSDT.P" aria-label="젤리젤리 뉴스">🔥</button><button class="st" type="button" data-key="JELLYJELLYUSDT.P" aria-label="젤리젤리 관심종목">☆</button></span></div>
+      <div class="row" data-key="PAXGUSDT.P" data-base="PAXG" data-sector="DeFi/RWA" data-pick="0" data-tick="PAXG" data-name="팍스골드" data-i="44"><div class="lnk"><span class="l1"><b class="nm">팍스골드</b><em class="sym">PAXG</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-PAXGUSDT.P/" aria-label="팍스골드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="PAXGUSDT.P" aria-label="팍스골드 뉴스">🔥</button><button class="st" type="button" data-key="PAXGUSDT.P" aria-label="팍스골드 관심종목">☆</button></span></div>
+      <div class="row" data-key="PIEVERSEUSDT.P" data-base="PIEVERSE" data-sector="DeFi/RWA" data-pick="0" data-tick="PIEVERSE" data-name="파이버스" data-i="45"><div class="lnk"><span class="l1"><b class="nm">파이버스</b><em class="sym">PIEVERSE</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-PIEVERSEUSDT.P/" aria-label="파이버스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="PIEVERSEUSDT.P" aria-label="파이버스 뉴스">🔥</button><button class="st" type="button" data-key="PIEVERSEUSDT.P" aria-label="파이버스 관심종목">☆</button></span></div>
+      <div class="row" data-key="EVAAUSDT.P" data-base="EVAA" data-sector="DeFi/RWA" data-pick="0" data-tick="EVAA" data-name="이바" data-i="46"><div class="lnk"><span class="l1"><b class="nm">이바</b><em class="sym">EVAA</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-EVAAUSDT.P/" aria-label="이바 바이낸스 차트">↗</a><button class="nb" type="button" data-key="EVAAUSDT.P" aria-label="이바 뉴스">🔥</button><button class="st" type="button" data-key="EVAAUSDT.P" aria-label="이바 관심종목">☆</button></span></div>
+      <div class="row" data-key="XLMUSDT.P" data-base="XLM" data-sector="프라이버시/결제" data-pick="0" data-tick="XLM" data-name="스텔라" data-i="47"><div class="lnk"><span class="l1"><b class="nm">스텔라</b><em class="sym">XLM</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-XLMUSDT.P/" aria-label="스텔라 바이낸스 차트">↗</a><button class="nb" type="button" data-key="XLMUSDT.P" aria-label="스텔라 뉴스">🔥</button><button class="st" type="button" data-key="XLMUSDT.P" aria-label="스텔라 관심종목">☆</button></span></div>
+      <div class="row" data-key="BCHUSDT.P" data-base="BCH" data-sector="프라이버시/결제" data-pick="0" data-tick="BCH" data-name="비트코인캐시" data-i="48"><div class="lnk"><span class="l1"><b class="nm">비트코인캐시</b><em class="sym">BCH</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BCHUSDT.P/" aria-label="비트코인캐시 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BCHUSDT.P" aria-label="비트코인캐시 뉴스">🔥</button><button class="st" type="button" data-key="BCHUSDT.P" aria-label="비트코인캐시 관심종목">☆</button></span></div>
+      <div class="row" data-key="ARBUSDT.P" data-base="ARB" data-sector="L2/인프라" data-pick="0" data-tick="ARB" data-name="아비트럼" data-i="49"><div class="lnk"><span class="l1"><b class="nm">아비트럼</b><em class="sym">ARB</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ARBUSDT.P/" aria-label="아비트럼 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ARBUSDT.P" aria-label="아비트럼 뉴스">🔥</button><button class="st" type="button" data-key="ARBUSDT.P" aria-label="아비트럼 관심종목">☆</button></span></div>
+      <div class="row pick" data-key="TRXUSDT.P" data-base="TRX" data-sector="메이저(L1)" data-pick="1" data-tick="TRX" data-name="트론" data-i="50" title="⭐ 메이저 L1 · 시총 9위"><div class="lnk"><span class="l1"><b class="nm">트론</b><em class="sym">TRX</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-TRXUSDT.P/" aria-label="트론 바이낸스 차트">↗</a><button class="nb" type="button" data-key="TRXUSDT.P" aria-label="트론 뉴스">🔥</button><button class="st" type="button" data-key="TRXUSDT.P" aria-label="트론 관심종목">☆</button></span></div>
+      <div class="row" data-key="BRUSDT.P" data-base="BR" data-sector="DeFi/RWA" data-pick="0" data-tick="BR" data-name="베드락" data-i="51"><div class="lnk"><span class="l1"><b class="nm">베드락</b><em class="sym">BR</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BRUSDT.P/" aria-label="베드락 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BRUSDT.P" aria-label="베드락 뉴스">🔥</button><button class="st" type="button" data-key="BRUSDT.P" aria-label="베드락 관심종목">☆</button></span></div>
+      <div class="row" data-key="DOTUSDT.P" data-base="DOT" data-sector="메이저(L1)" data-pick="0" data-tick="DOT" data-name="폴카닷" data-i="52"><div class="lnk"><span class="l1"><b class="nm">폴카닷</b><em class="sym">DOT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-DOTUSDT.P/" aria-label="폴카닷 바이낸스 차트">↗</a><button class="nb" type="button" data-key="DOTUSDT.P" aria-label="폴카닷 뉴스">🔥</button><button class="st" type="button" data-key="DOTUSDT.P" aria-label="폴카닷 관심종목">☆</button></span></div>
+      <div class="row" data-key="ALGOUSDT.P" data-base="ALGO" data-sector="메이저(L1)" data-pick="0" data-tick="ALGO" data-name="알고랜드" data-i="53"><div class="lnk"><span class="l1"><b class="nm">알고랜드</b><em class="sym">ALGO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ALGOUSDT.P/" aria-label="알고랜드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ALGOUSDT.P" aria-label="알고랜드 뉴스">🔥</button><button class="st" type="button" data-key="ALGOUSDT.P" aria-label="알고랜드 관심종목">☆</button></span></div>
+      <div class="row" data-key="VVVUSDT.P" data-base="VVV" data-sector="AI/데이터" data-pick="0" data-tick="VVV" data-name="베니스토큰" data-i="54"><div class="lnk"><span class="l1"><b class="nm">베니스토큰</b><em class="sym">VVV</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-VVVUSDT.P/" aria-label="베니스토큰 바이낸스 차트">↗</a><button class="nb" type="button" data-key="VVVUSDT.P" aria-label="베니스토큰 뉴스">🔥</button><button class="st" type="button" data-key="VVVUSDT.P" aria-label="베니스토큰 관심종목">☆</button></span></div>
+      <div class="row" data-key="INJUSDT.P" data-base="INJ" data-sector="DeFi/RWA" data-pick="0" data-tick="INJ" data-name="인젝티브" data-i="55"><div class="lnk"><span class="l1"><b class="nm">인젝티브</b><em class="sym">INJ</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-INJUSDT.P/" aria-label="인젝티브 바이낸스 차트">↗</a><button class="nb" type="button" data-key="INJUSDT.P" aria-label="인젝티브 뉴스">🔥</button><button class="st" type="button" data-key="INJUSDT.P" aria-label="인젝티브 관심종목">☆</button></span></div>
+      <div class="row" data-key="SAGAUSDT.P" data-base="SAGA" data-sector="L2/인프라" data-pick="0" data-tick="SAGA" data-name="사가" data-i="56"><div class="lnk"><span class="l1"><b class="nm">사가</b><em class="sym">SAGA</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-SAGAUSDT.P/" aria-label="사가 바이낸스 차트">↗</a><button class="nb" type="button" data-key="SAGAUSDT.P" aria-label="사가 뉴스">🔥</button><button class="st" type="button" data-key="SAGAUSDT.P" aria-label="사가 관심종목">☆</button></span></div>
+      <div class="row" data-key="FETUSDT.P" data-base="FET" data-sector="AI/데이터" data-pick="0" data-tick="FET" data-name="페치AI" data-i="57"><div class="lnk"><span class="l1"><b class="nm">페치AI</b><em class="sym">FET</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-FETUSDT.P/" aria-label="페치AI 바이낸스 차트">↗</a><button class="nb" type="button" data-key="FETUSDT.P" aria-label="페치AI 뉴스">🔥</button><button class="st" type="button" data-key="FETUSDT.P" aria-label="페치AI 관심종목">☆</button></span></div>
+      <div class="row" data-key="ESPORTSUSDT.P" data-base="ESPORTS" data-sector="게임/메타버스" data-pick="0" data-tick="ESPORTS" data-name="ESPORTS" data-i="58"><div class="lnk"><span class="l1"><b class="nm">ESPORTS</b><em class="sym">ESPORTS</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ESPORTSUSDT.P/" aria-label="ESPORTS 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ESPORTSUSDT.P" aria-label="ESPORTS 뉴스">🔥</button><button class="st" type="button" data-key="ESPORTSUSDT.P" aria-label="ESPORTS 관심종목">☆</button></span></div>
+      <div class="row" data-key="ONDOUSDT.P" data-base="ONDO" data-sector="DeFi/RWA" data-pick="0" data-tick="ONDO" data-name="온도파이낸스" data-i="59"><div class="lnk"><span class="l1"><b class="nm">온도파이낸스</b><em class="sym">ONDO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ONDOUSDT.P/" aria-label="온도파이낸스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ONDOUSDT.P" aria-label="온도파이낸스 뉴스">🔥</button><button class="st" type="button" data-key="ONDOUSDT.P" aria-label="온도파이낸스 관심종목">☆</button></span></div>
+      <div class="row" data-key="MMTUSDT.P" data-base="MMT" data-sector="DeFi/RWA" data-pick="0" data-tick="MMT" data-name="모멘텀" data-i="60"><div class="lnk"><span class="l1"><b class="nm">모멘텀</b><em class="sym">MMT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-MMTUSDT.P/" aria-label="모멘텀 바이낸스 차트">↗</a><button class="nb" type="button" data-key="MMTUSDT.P" aria-label="모멘텀 뉴스">🔥</button><button class="st" type="button" data-key="MMTUSDT.P" aria-label="모멘텀 관심종목">☆</button></span></div>
+      <div class="row" data-key="FFUSDT.P" data-base="FF" data-sector="DeFi/RWA" data-pick="0" data-tick="FF" data-name="팔콘파이낸스" data-i="61"><div class="lnk"><span class="l1"><b class="nm">팔콘파이낸스</b><em class="sym">FF</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-FFUSDT.P/" aria-label="팔콘파이낸스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="FFUSDT.P" aria-label="팔콘파이낸스 뉴스">🔥</button><button class="st" type="button" data-key="FFUSDT.P" aria-label="팔콘파이낸스 관심종목">☆</button></span></div>
+      <div class="row" data-key="TIAUSDT.P" data-base="TIA" data-sector="L2/인프라" data-pick="0" data-tick="TIA" data-name="셀레스티아" data-i="62"><div class="lnk"><span class="l1"><b class="nm">셀레스티아</b><em class="sym">TIA</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-TIAUSDT.P/" aria-label="셀레스티아 바이낸스 차트">↗</a><button class="nb" type="button" data-key="TIAUSDT.P" aria-label="셀레스티아 뉴스">🔥</button><button class="st" type="button" data-key="TIAUSDT.P" aria-label="셀레스티아 관심종목">☆</button></span></div>
+      <div class="row" data-key="SENTUSDT.P" data-base="SENT" data-sector="AI/데이터" data-pick="0" data-tick="SENT" data-name="센티언트" data-i="63"><div class="lnk"><span class="l1"><b class="nm">센티언트</b><em class="sym">SENT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-SENTUSDT.P/" aria-label="센티언트 바이낸스 차트">↗</a><button class="nb" type="button" data-key="SENTUSDT.P" aria-label="센티언트 뉴스">🔥</button><button class="st" type="button" data-key="SENTUSDT.P" aria-label="센티언트 관심종목">☆</button></span></div>
+      <div class="row" data-key="HBARUSDT.P" data-base="HBAR" data-sector="메이저(L1)" data-pick="0" data-tick="HBAR" data-name="헤데라" data-i="64"><div class="lnk"><span class="l1"><b class="nm">헤데라</b><em class="sym">HBAR</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-HBARUSDT.P/" aria-label="헤데라 바이낸스 차트">↗</a><button class="nb" type="button" data-key="HBARUSDT.P" aria-label="헤데라 뉴스">🔥</button><button class="st" type="button" data-key="HBARUSDT.P" aria-label="헤데라 관심종목">☆</button></span></div>
+      <div class="row" data-key="EIGENUSDT.P" data-base="EIGEN" data-sector="L2/인프라" data-pick="0" data-tick="EIGEN" data-name="EIGEN" data-i="65"><div class="lnk"><span class="l1"><b class="nm">EIGEN</b><em class="sym">EIGEN</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-EIGENUSDT.P/" aria-label="EIGEN 바이낸스 차트">↗</a><button class="nb" type="button" data-key="EIGENUSDT.P" aria-label="EIGEN 뉴스">🔥</button><button class="st" type="button" data-key="EIGENUSDT.P" aria-label="EIGEN 관심종목">☆</button></span></div>
+      <div class="row" data-key="BANKUSDT.P" data-base="BANK" data-sector="밈/커뮤니티" data-pick="0" data-tick="BANK" data-name="BANK" data-i="66"><div class="lnk"><span class="l1"><b class="nm">BANK</b><em class="sym">BANK</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BANKUSDT.P/" aria-label="BANK 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BANKUSDT.P" aria-label="BANK 뉴스">🔥</button><button class="st" type="button" data-key="BANKUSDT.P" aria-label="BANK 관심종목">☆</button></span></div>
+      <div class="row" data-key="B2USDT.P" data-base="B2" data-sector="L2/인프라" data-pick="0" data-tick="B2" data-name="비스퀘어드" data-i="67"><div class="lnk"><span class="l1"><b class="nm">비스퀘어드</b><em class="sym">B2</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-B2USDT.P/" aria-label="비스퀘어드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="B2USDT.P" aria-label="비스퀘어드 뉴스">🔥</button><button class="st" type="button" data-key="B2USDT.P" aria-label="비스퀘어드 관심종목">☆</button></span></div>
+      <div class="row" data-key="MONUSDT.P" data-base="MON" data-sector="메이저(L1)" data-pick="0" data-tick="MON" data-name="모나드" data-i="68"><div class="lnk"><span class="l1"><b class="nm">모나드</b><em class="sym">MON</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-MONUSDT.P/" aria-label="모나드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="MONUSDT.P" aria-label="모나드 뉴스">🔥</button><button class="st" type="button" data-key="MONUSDT.P" aria-label="모나드 관심종목">☆</button></span></div>
+      <div class="row" data-key="GRVTUSDT.P" data-base="GRVT" data-sector="기타" data-pick="0" data-tick="GRVT" data-name="GRVT" data-i="69"><div class="lnk"><span class="l1"><b class="nm">GRVT</b><em class="sym">GRVT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-GRVTUSDT.P/" aria-label="GRVT 바이낸스 차트">↗</a><button class="nb" type="button" data-key="GRVTUSDT.P" aria-label="GRVT 뉴스">🔥</button><button class="st" type="button" data-key="GRVTUSDT.P" aria-label="GRVT 관심종목">☆</button></span></div>
+      <div class="row" data-key="XAUTUSDT.P" data-base="XAUT" data-sector="DeFi/RWA" data-pick="0" data-tick="XAUT" data-name="테더골드" data-i="70"><div class="lnk"><span class="l1"><b class="nm">테더골드</b><em class="sym">XAUT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-XAUTUSDT.P/" aria-label="테더골드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="XAUTUSDT.P" aria-label="테더골드 뉴스">🔥</button><button class="st" type="button" data-key="XAUTUSDT.P" aria-label="테더골드 관심종목">☆</button></span></div>
+      <div class="row" data-key="ZROUSDT.P" data-base="ZRO" data-sector="L2/인프라" data-pick="0" data-tick="ZRO" data-name="레이어제로" data-i="71"><div class="lnk"><span class="l1"><b class="nm">레이어제로</b><em class="sym">ZRO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ZROUSDT.P/" aria-label="레이어제로 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ZROUSDT.P" aria-label="레이어제로 뉴스">🔥</button><button class="st" type="button" data-key="ZROUSDT.P" aria-label="레이어제로 관심종목">☆</button></span></div>
+      <div class="row" data-key="BASEDUSDT.P" data-base="BASED" data-sector="DeFi/RWA" data-pick="0" data-tick="BASED" data-name="베이스드" data-i="72"><div class="lnk"><span class="l1"><b class="nm">베이스드</b><em class="sym">BASED</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BASEDUSDT.P/" aria-label="베이스드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BASEDUSDT.P" aria-label="베이스드 뉴스">🔥</button><button class="st" type="button" data-key="BASEDUSDT.P" aria-label="베이스드 관심종목">☆</button></span></div>
+      <div class="row" data-key="ASTERUSDT.P" data-base="ASTER" data-sector="DeFi/RWA" data-pick="0" data-tick="ASTER" data-name="애스터" data-i="73"><div class="lnk"><span class="l1"><b class="nm">애스터</b><em class="sym">ASTER</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ASTERUSDT.P/" aria-label="애스터 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ASTERUSDT.P" aria-label="애스터 뉴스">🔥</button><button class="st" type="button" data-key="ASTERUSDT.P" aria-label="애스터 관심종목">☆</button></span></div>
+      <div class="row" data-key="XPLUSDT.P" data-base="XPL" data-sector="프라이버시/결제" data-pick="0" data-tick="XPL" data-name="플라즈마" data-i="74"><div class="lnk"><span class="l1"><b class="nm">플라즈마</b><em class="sym">XPL</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-XPLUSDT.P/" aria-label="플라즈마 바이낸스 차트">↗</a><button class="nb" type="button" data-key="XPLUSDT.P" aria-label="플라즈마 뉴스">🔥</button><button class="st" type="button" data-key="XPLUSDT.P" aria-label="플라즈마 관심종목">☆</button></span></div>
+      <div class="row" data-key="USELESSUSDT.P" data-base="USELESS" data-sector="밈/커뮤니티" data-pick="0" data-tick="USELESS" data-name="유즐리스" data-i="75"><div class="lnk"><span class="l1"><b class="nm">유즐리스</b><em class="sym">USELESS</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-USELESSUSDT.P/" aria-label="유즐리스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="USELESSUSDT.P" aria-label="유즐리스 뉴스">🔥</button><button class="st" type="button" data-key="USELESSUSDT.P" aria-label="유즐리스 관심종목">☆</button></span></div>
+      <div class="row" data-key="ICPUSDT.P" data-base="ICP" data-sector="L2/인프라" data-pick="0" data-tick="ICP" data-name="인터넷컴퓨터" data-i="76"><div class="lnk"><span class="l1"><b class="nm">인터넷컴퓨터</b><em class="sym">ICP</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ICPUSDT.P/" aria-label="인터넷컴퓨터 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ICPUSDT.P" aria-label="인터넷컴퓨터 뉴스">🔥</button><button class="st" type="button" data-key="ICPUSDT.P" aria-label="인터넷컴퓨터 관심종목">☆</button></span></div>
+      <div class="row" data-key="ARXUSDT.P" data-base="ARX" data-sector="AI/데이터" data-pick="0" data-tick="ARX" data-name="아르시움" data-i="77"><div class="lnk"><span class="l1"><b class="nm">아르시움</b><em class="sym">ARX</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ARXUSDT.P/" aria-label="아르시움 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ARXUSDT.P" aria-label="아르시움 뉴스">🔥</button><button class="st" type="button" data-key="ARXUSDT.P" aria-label="아르시움 관심종목">☆</button></span></div>
+      <div class="row" data-key="ICNTUSDT.P" data-base="ICNT" data-sector="L2/인프라" data-pick="0" data-tick="ICNT" data-name="임파서블클라우드" data-i="78"><div class="lnk"><span class="l1"><b class="nm">임파서블클라우드</b><em class="sym">ICNT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ICNTUSDT.P/" aria-label="임파서블클라우드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ICNTUSDT.P" aria-label="임파서블클라우드 뉴스">🔥</button><button class="st" type="button" data-key="ICNTUSDT.P" aria-label="임파서블클라우드 관심종목">☆</button></span></div>
+      <div class="row" data-key="OPUSDT.P" data-base="OP" data-sector="L2/인프라" data-pick="0" data-tick="OP" data-name="옵티미즘" data-i="79"><div class="lnk"><span class="l1"><b class="nm">옵티미즘</b><em class="sym">OP</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-OPUSDT.P/" aria-label="옵티미즘 바이낸스 차트">↗</a><button class="nb" type="button" data-key="OPUSDT.P" aria-label="옵티미즘 뉴스">🔥</button><button class="st" type="button" data-key="OPUSDT.P" aria-label="옵티미즘 관심종목">☆</button></span></div>
+      <div class="row" data-key="1000SHIBUSDT.P" data-base="1000SHIB" data-sector="밈/커뮤니티" data-pick="0" data-tick="SHIB" data-name="시바이누" data-i="80"><div class="lnk"><span class="l1"><b class="nm">시바이누</b><em class="sym">SHIB</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-1000SHIBUSDT.P/" aria-label="시바이누 바이낸스 차트">↗</a><button class="nb" type="button" data-key="1000SHIBUSDT.P" aria-label="시바이누 뉴스">🔥</button><button class="st" type="button" data-key="1000SHIBUSDT.P" aria-label="시바이누 관심종목">☆</button></span></div>
+      <div class="row" data-key="QNTUSDT.P" data-base="QNT" data-sector="L2/인프라" data-pick="0" data-tick="QNT" data-name="퀀트" data-i="81"><div class="lnk"><span class="l1"><b class="nm">퀀트</b><em class="sym">QNT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-QNTUSDT.P/" aria-label="퀀트 바이낸스 차트">↗</a><button class="nb" type="button" data-key="QNTUSDT.P" aria-label="퀀트 뉴스">🔥</button><button class="st" type="button" data-key="QNTUSDT.P" aria-label="퀀트 관심종목">☆</button></span></div>
+      <div class="row" data-key="APTUSDT.P" data-base="APT" data-sector="메이저(L1)" data-pick="0" data-tick="APT" data-name="앱토스" data-i="82"><div class="lnk"><span class="l1"><b class="nm">앱토스</b><em class="sym">APT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-APTUSDT.P/" aria-label="앱토스 바이낸스 차트">↗</a><button class="nb" type="button" data-key="APTUSDT.P" aria-label="앱토스 뉴스">🔥</button><button class="st" type="button" data-key="APTUSDT.P" aria-label="앱토스 관심종목">☆</button></span></div>
+      <div class="row" data-key="WIFUSDT.P" data-base="WIF" data-sector="밈/커뮤니티" data-pick="0" data-tick="WIF" data-name="도그위햇" data-i="83"><div class="lnk"><span class="l1"><b class="nm">도그위햇</b><em class="sym">WIF</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-WIFUSDT.P/" aria-label="도그위햇 바이낸스 차트">↗</a><button class="nb" type="button" data-key="WIFUSDT.P" aria-label="도그위햇 뉴스">🔥</button><button class="st" type="button" data-key="WIFUSDT.P" aria-label="도그위햇 관심종목">☆</button></span></div>
+      <div class="row" data-key="WLFIUSDT.P" data-base="WLFI" data-sector="DeFi/RWA" data-pick="0" data-tick="WLFI" data-name="월드리버티" data-i="84"><div class="lnk"><span class="l1"><b class="nm">월드리버티</b><em class="sym">WLFI</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-WLFIUSDT.P/" aria-label="월드리버티 바이낸스 차트">↗</a><button class="nb" type="button" data-key="WLFIUSDT.P" aria-label="월드리버티 뉴스">🔥</button><button class="st" type="button" data-key="WLFIUSDT.P" aria-label="월드리버티 관심종목">☆</button></span></div>
+      <div class="row" data-key="ATUSDT.P" data-base="AT" data-sector="기타" data-pick="0" data-tick="AT" data-name="AT" data-i="85"><div class="lnk"><span class="l1"><b class="nm">AT</b><em class="sym">AT</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-ATUSDT.P/" aria-label="AT 바이낸스 차트">↗</a><button class="nb" type="button" data-key="ATUSDT.P" aria-label="AT 뉴스">🔥</button><button class="st" type="button" data-key="ATUSDT.P" aria-label="AT 관심종목">☆</button></span></div>
+      <div class="row" data-key="BARDUSDT.P" data-base="BARD" data-sector="DeFi/RWA" data-pick="0" data-tick="BARD" data-name="롬바드" data-i="86"><div class="lnk"><span class="l1"><b class="nm">롬바드</b><em class="sym">BARD</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-BARDUSDT.P/" aria-label="롬바드 바이낸스 차트">↗</a><button class="nb" type="button" data-key="BARDUSDT.P" aria-label="롬바드 뉴스">🔥</button><button class="st" type="button" data-key="BARDUSDT.P" aria-label="롬바드 관심종목">☆</button></span></div>
+      <div class="row" data-key="SKYUSDT.P" data-base="SKY" data-sector="DeFi/RWA" data-pick="0" data-tick="SKY" data-name="Skycoin" data-i="87"><div class="lnk"><span class="l1"><b class="nm">Skycoin</b><em class="sym">SKY</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-SKYUSDT.P/" aria-label="Skycoin 바이낸스 차트">↗</a><button class="nb" type="button" data-key="SKYUSDT.P" aria-label="Skycoin 뉴스">🔥</button><button class="st" type="button" data-key="SKYUSDT.P" aria-label="Skycoin 관심종목">☆</button></span></div>
+      <div class="row" data-key="PONSUSDT.P" data-base="PONS" data-sector="기타" data-pick="0" data-tick="PONS" data-name="PONS" data-i="88"><div class="lnk"><span class="l1"><b class="nm">PONS</b><em class="sym">PONS</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-PONSUSDT.P/" aria-label="PONS 바이낸스 차트">↗</a><button class="nb" type="button" data-key="PONSUSDT.P" aria-label="PONS 뉴스">🔥</button><button class="st" type="button" data-key="PONSUSDT.P" aria-label="PONS 관심종목">☆</button></span></div>
+      <div class="row" data-key="NMRUSDT.P" data-base="NMR" data-sector="AI/데이터" data-pick="0" data-tick="NMR" data-name="뉴메레어" data-i="89"><div class="lnk"><span class="l1"><b class="nm">뉴메레어</b><em class="sym">NMR</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-NMRUSDT.P/" aria-label="뉴메레어 바이낸스 차트">↗</a><button class="nb" type="button" data-key="NMRUSDT.P" aria-label="뉴메레어 뉴스">🔥</button><button class="st" type="button" data-key="NMRUSDT.P" aria-label="뉴메레어 관심종목">☆</button></span></div>
+      <div class="row" data-key="1000FLOKIUSDT.P" data-base="1000FLOKI" data-sector="밈/커뮤니티" data-pick="0" data-tick="FLOKI" data-name="플로키" data-i="90"><div class="lnk"><span class="l1"><b class="nm">플로키</b><em class="sym">FLOKI</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-1000FLOKIUSDT.P/" aria-label="플로키 바이낸스 차트">↗</a><button class="nb" type="button" data-key="1000FLOKIUSDT.P" aria-label="플로키 뉴스">🔥</button><button class="st" type="button" data-key="1000FLOKIUSDT.P" aria-label="플로키 관심종목">☆</button></span></div>
+      <div class="row" data-key="PENGUUSDT.P" data-base="PENGU" data-sector="밈/커뮤니티" data-pick="0" data-tick="PENGU" data-name="펭귄" data-i="91"><div class="lnk"><span class="l1"><b class="nm">펭귄</b><em class="sym">PENGU</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-PENGUUSDT.P/" aria-label="펭귄 바이낸스 차트">↗</a><button class="nb" type="button" data-key="PENGUUSDT.P" aria-label="펭귄 뉴스">🔥</button><button class="st" type="button" data-key="PENGUUSDT.P" aria-label="펭귄 관심종목">☆</button></span></div>
+      <div class="row" data-key="AEROUSDT.P" data-base="AERO" data-sector="DeFi/RWA" data-pick="0" data-tick="AERO" data-name="AERO" data-i="92"><div class="lnk"><span class="l1"><b class="nm">AERO</b><em class="sym">AERO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-AEROUSDT.P/" aria-label="AERO 바이낸스 차트">↗</a><button class="nb" type="button" data-key="AEROUSDT.P" aria-label="AERO 뉴스">🔥</button><button class="st" type="button" data-key="AEROUSDT.P" aria-label="AERO 관심종목">☆</button></span></div>
+      <div class="row" data-key="PROMUSDT.P" data-base="PROM" data-sector="게임/메타버스" data-pick="0" data-tick="PROM" data-name="PROM" data-i="93"><div class="lnk"><span class="l1"><b class="nm">PROM</b><em class="sym">PROM</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-PROMUSDT.P/" aria-label="PROM 바이낸스 차트">↗</a><button class="nb" type="button" data-key="PROMUSDT.P" aria-label="PROM 뉴스">🔥</button><button class="st" type="button" data-key="PROMUSDT.P" aria-label="PROM 관심종목">☆</button></span></div>
+      <div class="row" data-key="LDOUSDT.P" data-base="LDO" data-sector="DeFi/RWA" data-pick="0" data-tick="LDO" data-name="리도" data-i="94"><div class="lnk"><span class="l1"><b class="nm">리도</b><em class="sym">LDO</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-LDOUSDT.P/" aria-label="리도 바이낸스 차트">↗</a><button class="nb" type="button" data-key="LDOUSDT.P" aria-label="리도 뉴스">🔥</button><button class="st" type="button" data-key="LDOUSDT.P" aria-label="리도 관심종목">☆</button></span></div>
+      <div class="row" data-key="CRVUSDT.P" data-base="CRV" data-sector="DeFi/RWA" data-pick="0" data-tick="CRV" data-name="커브" data-i="95"><div class="lnk"><span class="l1"><b class="nm">커브</b><em class="sym">CRV</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-CRVUSDT.P/" aria-label="커브 바이낸스 차트">↗</a><button class="nb" type="button" data-key="CRVUSDT.P" aria-label="커브 뉴스">🔥</button><button class="st" type="button" data-key="CRVUSDT.P" aria-label="커브 관심종목">☆</button></span></div>
+      <div class="row" data-key="MIRAUSDT.P" data-base="MIRA" data-sector="AI/데이터" data-pick="0" data-tick="MIRA" data-name="미라" data-i="96"><div class="lnk"><span class="l1"><b class="nm">미라</b><em class="sym">MIRA</em><span class="px">–</span><span class="chg">–</span></span><span class="l2"><span class="cap">시총 –</span><span class="turn">–</span><span class="tch">–</span><span class="rsi"></span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/BINANCE-MIRAUSDT.P/" aria-label="미라 바이낸스 차트">↗</a><button class="nb" type="button" data-key="MIRAUSDT.P" aria-label="미라 뉴스">🔥</button><button class="st" type="button" data-key="MIRAUSDT.P" aria-label="미라 관심종목">☆</button></span></div>
+    </div>
+    <button class="more hide" type="button" id="moreBtn">더 보기</button>
+  </main>
+
+  <section id="heatView" class="hide">
+    <p class="hint">타일 크기 = <b>시가총액</b>(없으면 거래대금) · 색 = <b>24h 등락률</b> · 타일을 누르면 트레이딩뷰 차트(상위 97종목) 또는 메뉴가 열리고, 메뉴의 <b>↗ 트뷰</b> 로 나머지 종목도 티커를 복사해 차트를 열 수 있어요.</p>
+    <div id="heat"></div>
+  </section>
+
+  <section id="watchView" class="hide">
+    <div class="secttl"><h2>⭐ 내 관심종목</h2><span class="n" id="wcount">0</span></div>
+    <div id="watchList"></div>
+    <p class="empty" id="wempty">아직 담은 코인이 없어요.<br>리스트에서 ☆ 를 누르면 여기에 모입니다.</p>
+  </section>
+
+  <section id="logView" class="hide">
+    <div class="secttl"><h2>📝 매매일지</h2><span class="n" id="lcount">0</span></div>
+    <form class="jform" id="logForm" autocomplete="off">
+      <input id="fSym" placeholder="종목 (예: BTC)" required>
+      <select id="fSide"><option value="buy">매수</option><option value="sell">매도</option></select>
+      <input id="fPx" placeholder="가격 (USDT)" inputmode="decimal">
+      <input id="fQty" placeholder="수량" inputmode="decimal">
+      <input id="fMemo" class="full" placeholder="메모 (선택)">
+      <button type="submit">일지에 남기기</button>
+    </form>
+    <div id="logList"></div>
+    <p class="empty" id="lempty">아직 기록이 없어요.<br>매매한 종목·가격·수량을 남겨 두면 지금 시세와 비교해 보여 드려요.</p>
+  </section>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button type="button" class="tb on" data-tab="market"><span class="ic">📊</span>시세</button>
+  <button type="button" class="tb" data-tab="watch"><span class="ic">⭐</span>관심</button>
+  <button type="button" class="tb" data-tab="log"><span class="ic">📝</span>일지</button>
+</nav>
+
+<div class="sheet" id="tileSheet">
+  <div class="panel" id="tilePanel">
+    <div class="grab"></div>
+    <div class="sh"><b id="tSym">–</b><span id="tName"></span>
+      <button class="x" type="button" id="tClose">✕</button></div>
+    <div class="sub" id="tSub">–</div>
+    <div class="tacts">
+      <button type="button" class="tact" id="tNews">🔥 뉴스</button>
+      <button type="button" class="tact" id="tWatch">+ 관심종목</button>
+      <button type="button" class="tact" id="tCard">📋 리스트에서 보기</button>
+    </div>
+    <div class="tacts">
+      <button type="button" class="tact tv-open" id="txTv">↗ 트레이딩뷰 티커 복사 · 열기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ── -->
+<div class="sheet" id="tvSheet">
+  <div class="panel" id="tvPanel">
+    <div class="grab"></div>
+    <div class="sh"><b id="vSym">–</b><span id="vName"></span>
+      <button class="x" type="button" id="vClose" aria-label="닫기">✕</button></div>
+    <div class="sub" id="vSub">–</div>
+    <div class="tvtick" id="vTick">BINANCE:–</div>
+    <div class="tvstat" id="vStat">티커를 복사하는 중…</div>
+    <ol class="tvhow">
+      <li>티커가 복사됐어요. <b>트레이딩뷰 열기</b>를 눌러 차트 화면을 열고,</li>
+      <li>검색창(🔍)에 <b>붙여넣기</b>하면 이 코인 무기한 차트가 바로 떠요.</li>
+      <li>복사가 안 됐으면 위 티커를 <b>길게 눌러 복사</b>하세요.</li>
+    </ol>
+    <div class="tacts">
+      <button type="button" class="tact" id="vCopy">티커 복사</button>
+      <a class="tact tv-open" href="https://kr.tradingview.com/chart/">트레이딩뷰 열기 ↗</a>
+    </div>
+    <div class="foot">차트는 트레이딩뷰 <b>BINANCE</b> USDT 무기한(USDT.P) 기준이에요.</div>
+  </div>
+</div>
+
+<div class="sheet" id="newsSheet">
+  <div class="panel" id="newsPanel">
+    <div class="grab"></div>
+    <div class="sh"><b id="nSym">–</b><span id="nName"></span>
+      <button class="x" type="button" id="nClose">✕</button></div>
+    <div class="sub" id="nSub">뉴스를 불러오는 중…</div>
+    <div id="nList"></div>
+    <div class="foot">빙·구글 뉴스에서 모은 최신 기사예요. 자세한 원문은 리스트의 <b>↗</b> 로 트레이딩뷰에서 확인하세요.</div>
+  </div>
+</div>
+
+<script>
+var $ = function(s){ return document.querySelector(s); };
+var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+var TGRADE = ['강력매도','매도','보합','매수','강력매수'];
+var SECTORS = ['메이저(L1)','L2/인프라','AI/데이터','DeFi/RWA','밈/커뮤니티','프라이버시/결제','게임/메타버스','기타'];
+
+var PAGE = 100;         // 한 번에 그리는 종목 수(더 보기로 100씩 늘린다)
+var S = { view:'list', secs:[], chg:[], tech:[], turn:[], mcap:[], sort:'rate', dir:-1, sorts:[{k:'rate',d:-1}], tab:'market', q:'', at:null, busy:false, limit:PAGE, usdkrw:null };
+var CHG_DEFS = [['up','📈 상승(>0%)'],['down','📉 하락(<0%)'],['surge','🔥 급등(+5%↑)'],['drop','💧 낙폭(-3%↓)']];
+var TECH_DEFS = [['buy','🟢 매수(BUY/STRONG_BUY)'],['neutral','⚪ 중립(NEUTRAL)'],['sell','🔴 매도(SELL/STRONG_SELL)']];
+var TURN_DEFS = [['t10m','💰 1천만$↑'],['t100m','💰 1억$↑'],['t1b','💰 10억$↑']];
+var MCAP_DEFS = [['top30','🪙 TOP30'],['mid','🪙 31~100위'],['alt','🪙 101위~']];
+
+var U = [];             // 유니버스 [{key, base, tick, name, sc, pk, why, r}] — 거래대금 순
+var UM = {};            // key -> 유니버스 항목
+var Q = {};             // key -> {p, ch, hip, lop, turn, mcap, mrank, ta, rsi, k, st}
+var STATIC = {};        // 파일에 ↗ 차트 링크가 들어 있는 상위 97종목 줄
+var DYN = {};           // 스크립트가 만드는 나머지 줄
+var ASKED = {};         // 시세를 이미 요청한 키
+var NEWS = { key:null, cache:{} };
+var TILE = { key:null };
+
+/* ── 숫자·시각 서식 ─────────────────────────── */
+function nf(v, dec){
+  if (v == null || isNaN(v)) return '–';
+  var s = Math.abs(v).toFixed(dec == null ? 0 : dec).split('.');
+  s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (v < 0 ? '-' : '') + s.join('.');
+}
+function priceDec(v){
+  var a = Math.abs(v || 0);
+  if (a >= 1000) return 1;
+  if (a >= 100) return 2;
+  if (a >= 1) return 3;
+  if (a >= 0.01) return 4;
+  if (a >= 0.0001) return 6;
+  if (a >= 0.000001) return 9;
+  return 11;
+}
+function fmtPrice(v){
+  if (v == null || isNaN(v)) return '–';
+  var d = priceDec(v);
+  if (Math.abs(v) >= 1000) return nf(v, 1);
+  return nf(v, d);
+}
+function fmtTurn(t){
+  if (t == null || isNaN(t)) return '–';
+  if (t >= 1e9) return nf(t / 1e9, 2) + 'B';
+  if (t >= 1e6) return nf(t / 1e6, 1) + 'M';
+  if (t >= 1e3) return nf(t / 1e3, 1) + 'K';
+  return nf(t, 0);
+}
+function fmtCap(v){
+  if (v == null || isNaN(v)) return '–';
+  if (v >= 1e12) return '$' + nf(v / 1e12, 2) + 'T';
+  if (v >= 1e9) return '$' + nf(v / 1e9, 1) + 'B';
+  if (v >= 1e6) return '$' + nf(v / 1e6, 0) + 'M';
+  return '$' + nf(v, 0);
+}
+function chgClass(p){ return p == null || isNaN(p) ? 'flat' : (p > 0 ? 'up' : (p < 0 ? 'down' : 'flat')); }
+function chgText(p){
+  if (p == null || isNaN(p)) return '–';
+  var a = p > 0 ? '+' : '';
+  return a + p.toFixed(2) + '%';
+}
+function hhmm(iso){
+  if (!iso) return '–';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '–';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function ago(iso){
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  var diff = Math.round((Date.now() - d.getTime()) / 1000);
+  if (diff < 90) return '방금';
+  if (diff < 3600) return Math.round(diff / 60) + '분 전';
+  if (diff < 86400) return Math.round(diff / 3600) + '시간 전';
+  return Math.round(diff / 86400) + '일 전';
+}
+function mk(tag, cls, text){
+  var el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+function tickOf(base){ return base.replace(/^(1000000|1000)(?=[A-Z])/, ''); }
+
+/* ── 데이터 받기 ───────────────────────────── */
+function mergeQ(src){
+  if (!src) return;
+  for (var k in src){
+    if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+    var a = src[k];
+    if (!a) continue;
+    Q[k] = { p:a[0], ch:a[1], hip:a[2], lop:a[3], turn:a[4], mcap:a[5], mrank:a[6],
+             ta:a[7], rsi:a[8], k:a[9], st:a[10] || 0, kp:(a.length >= 12 ? a[11] : null) };
+  }
+}
+function applyUniverse(list){
+  var next = [], i;
+  for (i = 0; i < list.length; i++){
+    var row = list[i], key = row[0];
+    if (!key) continue;
+    var base = key.replace(/USDT\.P$/, '');
+    var e = { key:key, base:base, tick:tickOf(base), name:row[1] || base,
+              sc:SECTORS[row[2]] || SECTORS[SECTORS.length - 1] || '기타',
+              pk:(row[3] != null && row[3] !== ''), why:row[3] || '', r:(UM[key] ? UM[key].r : i + 1) };
+    next.push(e);
+    UM[key] = e;
+  }
+  for (i = 0; i < next.length; i++) next[i].r = i + 1;
+  if (next.length) U = next;
+}
+function ingest(d){
+  if (!d || d.schema !== 2) return;
+  if (d.s && d.s.length) SECTORS = d.s;
+  if (d.u && d.u.length) applyUniverse(d.u);
+  if (d.q) mergeQ(d.q);
+  if (d.usdkrw != null) S.usdkrw = d.usdkrw;
+  else if (d.fx && d.fx.USDKRW != null) S.usdkrw = d.fx.USDKRW;
+  if (d.at) S.at = d.at;
+  if (d.u && d.u.length) renderChips();
+  paint();
+}
+
+/* ── 줄 만들기 ─────────────────────────────── */
+function initStatic(){
+  var rows = $$('#board .row');
+  for (var i = 0; i < rows.length; i++){
+    var k = rows[i].getAttribute('data-key');
+    if (k) STATIC[k] = rows[i];
+  }
+}
+function buildRow(e){
+  var el = document.createElement('div');
+  el.className = 'row' + (e.pk ? ' pick' : '');
+  el.setAttribute('data-key', e.key);
+  el.setAttribute('data-base', e.base);
+  el.setAttribute('data-sector', e.sc);
+  el.setAttribute('data-pick', e.pk ? '1' : '0');
+  el.setAttribute('data-tick', e.tick);
+  el.setAttribute('data-name', e.name);
+  el.setAttribute('data-i', String(e.r - 1));
+  if (e.pk && e.why) el.title = '⭐ ' + e.why;
+
+  var lnk = document.createElement('div'); lnk.className = 'lnk';
+  var l1 = document.createElement('span'); l1.className = 'l1';
+  l1.appendChild(mk('b', 'nm', e.name));
+  l1.appendChild(mk('em', 'sym', e.tick));
+  var px = mk('span', 'px none', '불러오는 중');
+  var chg = mk('span', 'chg', '–');
+  l1.appendChild(px); l1.appendChild(chg);
+
+  var l2 = document.createElement('span'); l2.className = 'l2';
+  l2.appendChild(mk('span', 'cap', '시총 –'));
+  l2.appendChild(mk('span', 'turn', '–'));
+  l2.appendChild(mk('span', 'tch gx', '–'));
+  l2.appendChild(mk('span', 'rsi', ''));
+  l2.appendChild(mk('span', 'kimp', ''));
+  var bar = mk('span', 'bar'); bar.appendChild(document.createElement('i'));
+  l2.appendChild(bar);
+  lnk.appendChild(l1); lnk.appendChild(l2);
+
+  var acts = document.createElement('span'); acts.className = 'acts';
+  /* 상위 97 밖 종목 — 누르면 트뷰 티커를 복사해 주는 시트가 열린다 (정적 링크는 걸 수 없다) */
+  var nch = mk('button', 'ch alt', '↗');
+  nch.type = 'button';
+  nch.setAttribute('data-key', e.key);
+  nch.setAttribute('aria-label', e.name + ' 트레이딩뷰 티커');
+  var nb = mk('button', 'nb', '🔥');
+  nb.type = 'button'; nb.setAttribute('data-key', e.key); nb.setAttribute('aria-label', e.name + ' 뉴스');
+  var st = mk('button', 'st', '☆');
+  st.type = 'button'; st.setAttribute('data-key', e.key); st.setAttribute('aria-label', e.name + ' 관심종목');
+  acts.appendChild(nch); acts.appendChild(nb); acts.appendChild(st);
+
+  el.appendChild(lnk); el.appendChild(acts);
+  return el;
+}
+function rowFor(e){
+  var el = STATIC[e.key];
+  if (el) return el;
+  el = DYN[e.key];
+  if (!el){ el = DYN[e.key] = buildRow(e); }
+  return el;
+}
+
+/* ── 히어로 · 현황 ─────────────────────────── */
+function paintHero(){
+  var up = 0, dn = 0, fl = 0, turn = 0, tech = 0, top = null, live = 0;
+  for (var i = 0; i < U.length; i++){
+    var q = Q[U[i].key];
+    if (!q || q.p == null) continue;
+    live++;
+    if (q.turn) turn += q.turn;
+    if (q.ch > 0) up++; else if (q.ch < 0) dn++; else fl++;
+    if (q.k === 3 || q.k === 4) tech++;
+    if (q.ch != null && (!top || q.ch > top.ch)) top = { ch:q.ch, tick:U[i].tick };
+  }
+  var hTurn = $('#hTurn');
+  hTurn.textContent = turn ? fmtTurn(turn) : '–';
+  hTurn.appendChild(mk('small', null, 'USDT'));
+  var tot = up + dn + fl;
+  $('#hBreadth').textContent = tot ? (up + '(' + Math.round(up*100/tot) + '%) · ' + fl + ' · ' + dn + '(' + Math.round(dn*100/tot) + '%) / ' + tot) : '–';
+  $('#hTech').textContent = live ? (tech + ' / ' + live) : '–';
+  var hTop = $('#hTop');
+  hTop.textContent = '';
+  if (top) hTop.appendChild(mk('span', chgClass(top.ch), top.tick + ' ' + chgText(top.ch)));
+  else hTop.textContent = '–';
+  var tot = up + dn + fl || 1;
+  $('#bU').style.width = (up / tot * 100) + '%';
+  $('#bF').style.width = (fl / tot * 100) + '%';
+  $('#bD').style.width = (dn / tot * 100) + '%';
+  $('#stamp').textContent = S.at ? hhmm(S.at) + ' 기준' : '연결 중';
+  $('#live').classList.toggle('off', !S.at);
+}
+function paintMeta(shownCount, totalCount){
+  var el = $('#meta');
+  if (!el) return;
+  var live = 0, k;
+  for (k in Q){ if (Q[k] && Q[k].p != null) live++; }
+  var head = '바이낸스 USDT 무기한 ' + U.length + '종목';
+  if (S.secs.length === 1 && S.secs[0] === 'pick') head = '⭐ 추천 ' + totalCount + '종목';
+  else if (S.secs.length) head = S.secs.map(function(x){ return x === 'pick' ? '⭐ 추천' : x; }).join('+') + ' ' + totalCount + '종목';
+  else if (S.q) head = '검색 "' + S.q + '" ' + totalCount + '종목';
+  var bits = [head];
+  var cnd = condLabel();
+  if (cnd) bits.push(cnd);
+  if (S.tab === 'market' && S.view === 'list' && totalCount > shownCount) bits.push('표시 ' + shownCount + '/' + totalCount);
+  bits.push('시세 ' + live + '/' + U.length);
+  if (S.usdkrw) bits.push('1$ = ' + nf(S.usdkrw, 0) + '원');
+  if (S.at) bits.push(hhmm(S.at) + ' 기준');
+  bits.push('↗ 트뷰 전 종목');
+  el.textContent = bits.join(' · ');
+}
+
+/* ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ── */
+var TV_K = null;
+function tvTicker(key){ return 'BINANCE:' + key; }   /* 예: BINANCE:BTCUSDT.P */
+function copyFallback(txt){
+  /* 앱 화면(웹뷰)에는 브라우저 클립보드 API 가 없다 — textarea + execCommand 길 */
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    if (ta.select) ta.select();
+    if (ta.setSelectionRange) ta.setSelectionRange(0, String(txt).length);
+    var ok = document.execCommand ? document.execCommand('copy') : false;
+    if (ta.parentNode) ta.parentNode.removeChild(ta);
+    return !!ok;
+  } catch(e){ return false; }
+}
+function copyText(txt, done){
+  /* 브라우저 클립보드 API 는 쓰지 않는다 — 앱 화면(웹뷰)에 그 객체가 없다 */
+  var ok;
+  try { ok = copyFallback(txt); } catch(e){ ok = false; }
+  try { done(!!ok); } catch(e){}
+}
+function tvBadge(ok, tk){
+  var st = $('#vStat');
+  if (!st) return;
+  st.className = 'tvstat' + (ok ? '' : ' warn');
+  st.textContent = ok
+    ? ('✅ ' + tk + ' 복사됨 — 트뷰 검색창에 붙여넣기 하세요')
+    : '👇 복사가 안 됐어요 — 위 티커를 길게 눌러 복사한 뒤, 트뷰 검색창에 붙여넣으세요';
+}
+function tvCopy(){
+  if (!TV_K) return;
+  var tk = tvTicker(TV_K);
+  copyText(tk, function(ok){ tvBadge(ok, tk); });
+}
+function openTv(key){
+  TV_K = key;
+  var e = UM[key] || {};
+  var q = Q[key] || {};
+  var tick = e.tick || key.replace('USDT.P', '');
+  $('#vSym').textContent = tick;
+  $('#vName').textContent = e.name || '';
+  $('#vSub').textContent = q.p == null ? tvTicker(key)
+    : fmtPrice(q.p) + ' · ' + chgText(q.ch) + ' · ' + (q.turn == null ? '–' : fmtTurn(q.turn)) + ' USDT';
+  $('#vTick').textContent = tvTicker(key);
+  var st = $('#vStat');
+  st.className = 'tvstat';
+  st.textContent = '티커를 복사하는 중…';
+  $('#tvSheet').classList.add('open');
+  tvCopy();
+}
+function closeTv(){ $('#tvSheet').classList.remove('open'); TV_K = null; }
+
+/* ── 행 그리기 ─────────────────────────────── */
+function paintRow(e){
+  var el = rowFor(e);
+  var q = Q[e.key];
+  var px = el.querySelector('.px'), chg = el.querySelector('.chg');
+  var cap = el.querySelector('.cap'), turn = el.querySelector('.turn');
+  var tch = el.querySelector('.tch'), rsi = el.querySelector('.rsi');
+  var kimp = el.querySelector('.kimp');
+  if (!kimp){
+    var l2el = el.querySelector('.l2');
+    if (l2el){
+      kimp = mk('span', 'kimp', '');
+      l2el.insertBefore(kimp, el.querySelector('.l2 .bar') || null);
+    }
+  }
+  var bar = el.querySelector('.bar i'), st = el.querySelector('.st');
+  if (!q){
+    el.classList.add('nodata');
+    px.textContent = '불러오는 중'; px.className = 'px none';
+    chg.textContent = '–'; chg.className = 'chg';
+    cap.textContent = '시총 –'; turn.textContent = '–';
+    tch.textContent = '–'; tch.className = 'tch gx';
+    rsi.textContent = ''; rsi.className = 'rsi';
+    if (kimp){ kimp.textContent = ''; kimp.className = 'kimp'; }
+    bar.style.width = '0%'; bar.className = '';
+    if (st){ st.className = 'st' + (watchOf(e.key) ? ' on' : ''); st.textContent = watchOf(e.key) ? '★' : '☆'; }
+    return;
+  }
+  if (q.p == null){
+    el.classList.add('nodata');
+    px.textContent = '–'; px.className = 'px none';
+    chg.textContent = '–'; chg.className = 'chg';
+    cap.textContent = '시총 –'; turn.textContent = '–';
+    tch.textContent = '–'; tch.className = 'tch gx';
+    rsi.textContent = ''; rsi.className = 'rsi';
+    if (kimp){ kimp.textContent = ''; kimp.className = 'kimp'; }
+    bar.style.width = '0%'; bar.className = '';
+  } else {
+    el.classList.remove('nodata');
+    var ptxt = fmtPrice(q.p);
+    px.textContent = ptxt; px.className = 'px' + (ptxt.length > 9 ? ' sm' : '');
+    chg.textContent = chgText(q.ch);
+    chg.className = 'chg ' + chgClass(q.ch);
+    cap.textContent = q.mcap ? ((q.mrank ? '#' + q.mrank + ' · ' : '') + fmtCap(q.mcap)) : '시총 –';
+    turn.textContent = q.turn == null ? '–' : fmtTurn(q.turn);
+    var k = q.k;
+    tch.textContent = (k == null) ? '–' : TGRADE[k];
+    tch.className = 'tch ' + (k == null ? 'gx' : 'g' + k);
+    var r = q.rsi;
+    rsi.textContent = r == null ? '' : 'RSI ' + r.toFixed(0);
+    rsi.className = 'rsi' + (r == null ? '' : (r >= 70 ? ' hot' : (r <= 30 ? ' cold' : '')));
+    if (kimp){
+      if (q.kp != null && !isNaN(q.kp)){
+        kimp.textContent = (q.kp < -0.005 ? '역프 ' : '김프 ') + (q.kp > 0 ? '+' : '') + q.kp.toFixed(1) + '%';
+        kimp.className = 'kimp ' + (q.kp > 0.01 ? 'pos' : (q.kp < -0.01 ? 'neg' : ''));
+        kimp.title = '업비트 원화 대비 김치프리미엄';
+      } else { kimp.textContent = ''; kimp.className = 'kimp'; }
+    }
+    if (q.hip != null && q.lop != null && q.hip > q.lop){
+      var pos = Math.max(0, Math.min(100, (0 - q.lop) / (q.hip - q.lop) * 100));
+      bar.className = chgClass(q.ch);
+      bar.style.width = pos.toFixed(0) + '%';
+    } else {
+      bar.className = '';
+      bar.style.width = '0%';
+    }
+  }
+  turn.title = q.turn == null ? '' : '24h 거래대금 ' + nf(q.turn, 0) + ' USDT';
+  if (st){
+    var on = !!watchOf(e.key);
+    st.className = 'st' + (on ? ' on' : '');
+    st.textContent = on ? '★' : '☆';
+  }
+}
+
+/* ── 필터 / 검색 / 정렬 ────────────────────── */
+function passChg(e){
+  if (!S.chg.length) return true;
+  var q = Q[e.key];
+  if (!q || q.ch == null) return false;
+  var v = q.ch;
+  for (var i = 0; i < S.chg.length; i++){
+    var k = S.chg[i];
+    if (k === 'up' && v > 0) return true;
+    if (k === 'down' && v < 0) return true;
+    if (k === 'surge' && v >= 5) return true;
+    if (k === 'drop' && v <= -3) return true;
+  }
+  return false;
+}
+function passTech(e){
+  if (!S.tech.length) return true;
+  var q = Q[e.key];
+  var k = (q && q.k != null) ? q.k : null;
+  if (k == null) return false;
+  for (var i = 0; i < S.tech.length; i++){
+    var c = S.tech[i];
+    if (c === 'buy' && (k === 3 || k === 4)) return true;
+    if (c === 'neutral' && k === 2) return true;
+    if (c === 'sell' && (k === 0 || k === 1)) return true;
+  }
+  return false;
+}
+function passTurn(e){
+  if (!S.turn.length) return true;
+  var q = Q[e.key];
+  if (!q || q.turn == null) return false;
+  var t = Number(q.turn);
+  for (var i = 0; i < S.turn.length; i++){
+    var c = S.turn[i];
+    if (c === 't10m' && t >= 1e7) return true;
+    if (c === 't100m' && t >= 1e8) return true;
+    if (c === 't1b' && t >= 1e9) return true;
+  }
+  return false;
+}
+function passMcap(e){
+  if (!S.mcap.length) return true;
+  var q = Q[e.key] || {};
+  var rk = q.mrank ? Number(q.mrank) : 0;
+  for (var i = 0; i < S.mcap.length; i++){
+    var c = S.mcap[i];
+    if (c === 'top30' && rk >= 1 && rk <= 30) return true;
+    if (c === 'mid' && rk >= 31 && rk <= 100) return true;
+    if (c === 'alt' && (!rk || rk > 100)) return true;
+  }
+  return false;
+}
+function condLabel(){
+  var bits = [], i;
+  for (i = 0; i < S.chg.length; i++){
+    for (var a = 0; a < CHG_DEFS.length; a++){ if (CHG_DEFS[a][0] === S.chg[i]){ bits.push(CHG_DEFS[a][1]); break; } }
+  }
+  for (i = 0; i < S.tech.length; i++){
+    for (var b = 0; b < TECH_DEFS.length; b++){ if (TECH_DEFS[b][0] === S.tech[i]){ bits.push(TECH_DEFS[b][1].split('(')[0]); break; } }
+  }
+  for (i = 0; i < S.turn.length; i++){
+    for (var d = 0; d < TURN_DEFS.length; d++){ if (TURN_DEFS[d][0] === S.turn[i]){ bits.push(TURN_DEFS[d][1]); break; } }
+  }
+  for (i = 0; i < S.mcap.length; i++){
+    for (var f = 0; f < MCAP_DEFS.length; f++){ if (MCAP_DEFS[f][0] === S.mcap[i]){ bits.push(MCAP_DEFS[f][1]); break; } }
+  }
+  return bits.join(' · ');
+}
+function countFor(sec){
+  var n = 0;
+  for (var i = 0; i < U.length; i++){
+    var e = U[i];
+    if (sec === 'all') {}
+    else if (sec === 'pick'){ if (!e.pk) continue; }
+    else if (e.sc !== sec) continue;
+    if (!passChg(e) || !passTech(e) || !passTurn(e) || !passMcap(e)) continue;
+    n++;
+  }
+  return n;
+}
+function renderConds(){
+  var chgBox = $('#condChg'), techBox = $('#condTech');
+  if (!chgBox || !techBox) return;
+  var build = function(box, defs, arr, grp){
+    box.textContent = '';
+    for (var i = 0; i < defs.length; i++){
+      var b = mk('button', 'chip' + (arr.indexOf(defs[i][0]) >= 0 ? ' on' : ''), defs[i][1]);
+      b.type = 'button';
+      b.setAttribute('data-cgrp', grp);
+      b.setAttribute('data-cond', defs[i][0]);
+      box.appendChild(b);
+    }
+  };
+  build(chgBox, CHG_DEFS, S.chg, 'chg');
+  build(techBox, TECH_DEFS, S.tech, 'tech');
+  var turnBox = $('#condTurn'), mcapBox = $('#condMcap');
+  if (turnBox) build(turnBox, TURN_DEFS, S.turn, 'turn');
+  if (mcapBox) build(mcapBox, MCAP_DEFS, S.mcap, 'mcap');
+}
+function renderChips(){
+  var box = $('#secChips');
+  if (!box) return;
+  var items = [['all', '전체'], ['pick', '⭐ 추천종목']].concat(SECTORS.map(function(s){ return [s, s]; }));
+  box.textContent = '';
+  items.forEach(function(it){
+    var on = (it[0] === 'all') ? !S.secs.length : (S.secs.indexOf(it[0]) >= 0);
+    var b = mk('button', 'chip' + (it[0] === 'pick' ? ' pick' : '') + (on ? ' on' : ''));
+    b.type = 'button';
+    b.setAttribute('data-sec', it[0]);
+    b.textContent = it[1];
+    b.appendChild(mk('span', 'n', String(countFor(it[0]))));
+    box.appendChild(b);
+  });
+  renderConds();
+  var sorts = [['rate', '등락률'], ['turn', '거래대금'], ['price', '현재가'], ['tech', '테크니컬'], ['cap', '시총'], ['kimp', '김프']];
+  var sbox = $('#sortChips');
+  sbox.textContent = '';
+  sorts.forEach(function(it){
+    var found = -1;
+    for (var j = 0; j < S.sorts.length; j++){ if (S.sorts[j].k === it[0]){ found = j; break; } }
+    var on = (found >= 0);
+    var arrow = on ? ((S.sorts.length > 1 ? (found + 1) : '') + (S.sorts[found].d < 0 ? '↓' : '↑')) : '↓';
+    var b = mk('button', 'chip' + (on ? ' on' : ''), arrow + ' ' + it[1]);
+    b.type = 'button';
+    b.setAttribute('data-sort', it[0]);
+    sbox.appendChild(b);
+  });
+  $('#dirBtn').textContent = S.dir < 0 ? '↓' : '↑';
+}
+function sortVal(e, sk){
+  var q = Q[e.key];
+  if (!q || q.p == null) return null;
+  var s = sk || S.sort;
+  if (s === 'rate') return q.ch;
+  if (s === 'turn') return q.turn;
+  if (s === 'price') return q.p;
+  if (s === 'tech') return q.ta;
+  if (s === 'cap') return q.mcap;
+  if (s === 'kimp') return (q.kp != null && !isNaN(q.kp)) ? q.kp : null;
+  return q.ch;
+}
+function filtered(){
+  var needle = String(S.q || '').replace(/\s+/g, '').toUpperCase();
+  var out = [];
+  for (var i = 0; i < U.length; i++){
+    var e = U[i];
+    if (S.secs.length){
+      var okSec = false;
+      for (var si = 0; si < S.secs.length; si++){
+        var sv = S.secs[si];
+        if (sv === 'pick'){ if (e.pk){ okSec = true; break; } }
+        else if (e.sc === sv){ okSec = true; break; }
+      }
+      if (!okSec) continue;
+    }
+    if (!passChg(e) || !passTech(e) || !passTurn(e) || !passMcap(e)) continue;
+    if (needle){
+      var nm = String(e.name || '').replace(/\s+/g, '').toUpperCase();
+      if (nm.indexOf(needle) < 0 && e.tick.toUpperCase().indexOf(needle) < 0 && e.base.toUpperCase().indexOf(needle) < 0) continue;
+    }
+    out.push(e);
+  }
+  if (S.sorts.length <= 1){
+    var sk0 = S.sorts[0] ? S.sorts[0].k : S.sort, sd0 = S.sorts[0] ? S.sorts[0].d : S.dir;
+    out.sort(function(a, b){
+      var va = sortVal(a, sk0), vb = sortVal(b, sk0);
+      var an = va == null, bn = vb == null;
+      if (an && bn) return a.r - b.r;
+      if (an) return 1;
+      if (bn) return -1;
+      if (va === vb) return a.r - b.r;
+      return (va - vb) * (sd0 < 0 ? -1 : 1);
+    });
+  } else {
+    var n = out.length, scores = {};
+    for (var ii = 0; ii < n; ii++) scores[out[ii].key] = 0;
+    for (var si2 = 0; si2 < S.sorts.length; si2++){
+      var sk = S.sorts[si2].k, sd = S.sorts[si2].d, w = 1.0 / (1 + si2 * 0.35);
+      var tmp = out.slice();
+      tmp.sort(function(a, b){
+        var va = sortVal(a, sk), vb = sortVal(b, sk);
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return (va - vb) * (sd < 0 ? -1 : 1);
+      });
+      var ri = 0;
+      while (ri < n){
+        var rj = ri + 1, vri = sortVal(tmp[ri], sk);
+        if (vri == null){
+          for (var rk = ri; rk < n; rk++) scores[tmp[rk].key] += w * n;
+          break;
+        }
+        while (rj < n && sortVal(tmp[rj], sk) === vri) rj++;
+        var avgRank = (ri + rj - 1) / 2;
+        for (var rk = ri; rk < rj; rk++) scores[tmp[rk].key] += w * avgRank;
+        ri = rj;
+      }
+    }
+    out.sort(function(a, b){
+      var sa = scores[a.key], sb = scores[b.key];
+      if (sa === sb) return a.r - b.r;
+      return sa - sb;
+    });
+  }
+  return out;
+}
+function renderRows(items){
+  var b = $('#board');
+  var shown = items.slice(0, S.limit);
+  var sig = shown.map(function(e){ return e.key; }).join(',');
+  if (b.getAttribute('data-sig') !== sig){
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < shown.length; i++) frag.appendChild(rowFor(shown[i]));
+    while (b.firstChild) b.removeChild(b.firstChild);
+    b.appendChild(frag);
+    b.setAttribute('data-sig', sig);
+  }
+  for (var j = 0; j < shown.length; j++) paintRow(shown[j]);
+  var more = $('#moreBtn');
+  if (more){
+    var rest = items.length - shown.length;
+    more.classList.toggle('hide', rest <= 0);
+    more.textContent = '더 보기 · ' + shown.length + ' / ' + items.length + '종목';
+  }
+  return shown.length;
+}
+
+/* ── 히트맵 (모자이크) ─────────────────────── */
+function worstRatio(row, sum, side){
+  var mx = 0, mn = Infinity;
+  for (var i = 0; i < row.length; i++){
+    mx = Math.max(mx, row[i].a);
+    mn = Math.min(mn, row[i].a);
+  }
+  if (!isFinite(mn) || mn <= 0) return Infinity;
+  var s2 = sum * sum, side2 = side * side;
+  return Math.max(side2 * mx / s2, s2 / (side2 * mn));
+}
+function squarify(items, x, y, w, h){
+  var out = [];
+  var total = items.reduce(function(a, b){ return a + b.w; }, 0);
+  if (total <= 0 || w <= 0 || h <= 0){
+    return items.map(function(it){ return { el:it.el, x:x, y:y, w:Math.max(0, w / Math.max(1, items.length)), h:h }; });
+  }
+  var scale = (w * h) / total;
+  var rest = items.map(function(it){ return { el:it.el, a:Math.max(it.w * scale, 0.01) }; });
+  var xx = x, yy = y, ww = w, hh = h;
+  var guard = 0;
+  while (rest.length && guard++ < 800){
+    var side = Math.min(ww, hh);
+    var row = [], sum = 0, best = Infinity, i = 0;
+    while (i < rest.length){
+      var cand = row.concat([rest[i]]);
+      var nr = sum + rest[i].a;
+      var worst = worstRatio(cand, nr, side);
+      if (row.length && worst > best) break;
+      row = cand; sum = nr; best = worst; i++;
+    }
+    rest = rest.slice(i);
+    var fat = sum / side;
+    var pos = 0;
+    if (ww <= hh){
+      for (var k = 0; k < row.length; k++){
+        var w2 = row[k].a / fat;
+        out.push({ el:row[k].el, x:xx + pos, y:yy, w:w2, h:fat });
+        pos += w2;
+      }
+      yy += fat; hh -= fat;
+    } else {
+      for (var k2 = 0; k2 < row.length; k2++){
+        var h2 = row[k2].a / fat;
+        out.push({ el:row[k2].el, x:xx, y:yy + pos, w:fat, h:h2 });
+        pos += h2;
+      }
+      xx += fat; ww -= fat;
+    }
+    if (ww < 0.5 || hh < 0.5) break;
+  }
+  return out;
+}
+function heatClass(chg){
+  if (chg == null || isNaN(chg)) return 'hfl';
+  if (chg > 10) return 'hup4';
+  if (chg > 5) return 'hup3';
+  if (chg > 2) return 'hup2';
+  if (chg > 0) return 'hup1';
+  if (chg < -10) return 'hdn4';
+  if (chg < -5) return 'hdn3';
+  if (chg < -2) return 'hdn2';
+  if (chg < 0) return 'hdn1';
+  return 'hfl';
+}
+function heatRender(items){
+  var box = $('#heat');
+  if (!box) return;
+  box.textContent = '';
+  if (S.tab !== 'market' || S.view !== 'heat') return;
+  var list = items || [];
+  if (!list.length) return;
+
+  var groups = [], index = {};
+  for (var i = 0; i < list.length; i++){
+    var e = list[i], sec = e.sc || '기타';
+    if (!index[sec]){ index[sec] = { name:sec, items:[] }; groups.push(index[sec]); }
+    index[sec].items.push(e);
+  }
+  groups.sort(function(a, b){ return SECTORS.indexOf(a.name) - SECTORS.indexOf(b.name); });
+
+  groups.forEach(function(g){
+    var wrap = document.createElement('section');
+    wrap.className = 'hgroup';
+    var hd = document.createElement('header');
+    hd.appendChild(mk('h2', null, g.name));
+    var hc = mk('span', 'hcount', String(g.items.length));
+    var hs = mk('span', 'hsum', '–');
+    hd.appendChild(hc); hd.appendChild(hs);
+    var canvas = document.createElement('div');
+    canvas.className = 'hcanvas';
+    wrap.appendChild(hd); wrap.appendChild(canvas);
+    box.appendChild(wrap);
+
+    var tiles = [];
+    for (var j = 0; j < g.items.length; j++){
+      var en = g.items[j];
+      var q = Q[en.key] || {};
+      var t = document.createElement('div');
+      t.className = 'htile ' + heatClass(q.ch);
+      t.setAttribute('data-key', en.key);
+      t.setAttribute('data-sector', en.sc);
+      t.setAttribute('data-pick', en.pk ? '1' : '0');
+      t.setAttribute('data-tick', en.tick);
+      t.setAttribute('data-i', String(en.r - 1));
+      var inner = null;
+      var stRow = STATIC[en.key];
+      if (stRow){
+        var srcA = stRow.querySelector('.acts a.ch');
+        if (srcA){
+          inner = srcA.cloneNode(false);
+          inner.className = 'hlink';
+          inner.setAttribute('aria-label', en.name + ' 트레이딩뷰 차트');
+        }
+      }
+      if (!inner) inner = mk('div', 'hlink');
+      inner.appendChild(mk('b', null, en.tick));
+      inner.appendChild(mk('i', null, q.p == null ? '–' : chgText(q.ch)));
+      inner.appendChild(mk('span', 'hn', en.name));
+      t.appendChild(inner);
+      var hm = mk('button', 'hmenu', '⋯');
+      hm.type = 'button'; hm.setAttribute('data-key', en.key);
+      t.appendChild(hm);
+      canvas.appendChild(t);
+      tiles.push({ el:t, w:(q.mcap || q.turn || 1) });
+    }
+    tiles.sort(function(a, b){ return b.w - a.w; });
+
+    var W = canvas.clientWidth || box.clientWidth || 320;
+    var n = tiles.length;
+    var H = Math.round(96 + 30 * Math.sqrt(n));
+    canvas.style.height = H + 'px';
+
+    var rects = squarify(tiles, 0, 0, W, H);
+    rects.forEach(function(r){
+      var el = r.el, key = el.getAttribute('data-key');
+      var q = Q[key] || {};
+      el.style.left = Math.round(r.x) + 'px';
+      el.style.top = Math.round(r.y) + 'px';
+      el.style.width = Math.max(0, Math.round(r.w) - 1) + 'px';
+      el.style.height = Math.max(0, Math.round(r.h) - 1) + 'px';
+      el.className = 'htile ' + heatClass(q.ch) + ((r.w < 46 || r.h < 26) ? ' tiny' : '');
+      var b = el.querySelector('b'), ii = el.querySelector('i');
+      if (b) b.textContent = q && q.tick ? q.tick : el.getAttribute('data-tick');
+      if (ii) ii.textContent = q.p == null ? '–' : chgText(q.ch);
+      var mb = el.querySelector('.hmenu');
+      if (mb) mb.style.display = (r.w < 40 || r.h < 34) ? 'none' : '';
+    });
+    var sum = 0;
+    for (var s = 0; s < g.items.length; s++){
+      var qq = Q[g.items[s].key] || {};
+      if (qq.mcap) sum += qq.mcap;
+    }
+    hs.textContent = (sum ? fmtCap(sum) : g.items.length + '종목');
+    hc.textContent = String(g.items.length);
+  });
+}
+
+/* ── 관심종목 ─────────────────────────────── */
+function listByPrefix(prefix){
+  var out = [];
+  try {
+    for (var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if (k && k.indexOf(prefix) === 0) out.push(k);
+    }
+  } catch (e) {}
+  out.sort();
+  return out;
+}
+function watchOf(key){
+  try { return localStorage.getItem('bn_watch_' + key); } catch (e) { return null; }
+}
+function toggleWatch(key){
+  if (watchOf(key)){
+    try { localStorage.removeItem('bn_watch_' + key); } catch (e) {}
+  } else {
+    var e = UM[key] || {};
+    var m = {
+      key: key,
+      tick: e.tick || key.replace('USDT.P', ''),
+      name: e.name || '',
+      sector: e.sc || '',
+      at: new Date().toISOString()
+    };
+    try { localStorage.setItem('bn_watch_' + key, JSON.stringify(m)); } catch (e) {}
+  }
+  paint();
+}
+function watches(){
+  return listByPrefix('bn_watch_').map(function(k){
+    try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; }
+  }).filter(Boolean);
+}
+function paintWatch(){
+  var box = $('#watchList'), ws = watches();
+  $('#wcount').textContent = ws.length;
+  $('#wempty').classList.toggle('hide', ws.length > 0);
+  box.textContent = '';
+  ws.forEach(function(w){
+    var q = Q[w.key] || {};
+    var row = mk('div', 'wrow');
+    var s = mk('div', null);
+    s.appendChild(mk('div', 'ws', w.tick || w.key));
+    s.appendChild(mk('div', 'wn', w.name || ''));
+    var p = mk('div', 'wp', q.p == null ? '–' : fmtPrice(q.p));
+    var c = mk('div', 'wc ' + chgClass(q.ch), q.p == null ? '–' : chgText(q.ch));
+    var x = mk('button', 'x', '✕');
+    x.type = 'button';
+    x.setAttribute('data-del', 'bn_watch_' + w.key);
+    row.appendChild(s); row.appendChild(p); row.appendChild(c); row.appendChild(x);
+    box.appendChild(row);
+  });
+}
+
+/* ── 매매일지 ─────────────────────────────── */
+function logs(){
+  return listByPrefix('bn_log_').map(function(k){
+    try { var o = JSON.parse(localStorage.getItem(k)); o._k = k; return o; } catch (e) { return null; }
+  }).filter(Boolean).sort(function(a, b){ return (b.at || '').localeCompare(a.at || ''); });
+}
+function paintLog(){
+  var box = $('#logList'), ls = logs();
+  $('#lcount').textContent = ls.length;
+  $('#lempty').classList.toggle('hide', ls.length > 0);
+  box.textContent = '';
+  ls.forEach(function(l){
+    var q = Q[(l.tick || '') + 'USDT.P'] || {};
+    var row = mk('div', 'jrow');
+    var x = mk('button', 'x', '✕');
+    x.type = 'button';
+    x.setAttribute('data-del', l._k);
+    row.appendChild(x);
+    var jt = mk('div', 'jt');
+    jt.appendChild(mk('span', 'side ' + (l.side === 'sell' ? 'sell' : 'buy'),
+                      l.side === 'sell' ? '매도' : '매수'));
+    jt.appendChild(mk('b', null, l.tick || ''));
+    jt.appendChild(mk('span', 'wn', l.name || ''));
+    jt.appendChild(mk('span', 'jd', l.at ? String(l.at).slice(0, 10) : ''));
+    row.appendChild(jt);
+    var jm = mk('div', 'jm');
+    jm.appendChild(mk('span', null, '진입 ' + (l.px ? fmtPrice(+l.px) : '–')));
+    jm.appendChild(mk('span', null, '수량 ' + (l.qty || '–')));
+    jm.appendChild(mk('span', null, '현재 ' + (q.p == null ? '–' : fmtPrice(q.p))));
+    if (q.p != null && l.px){
+      var r = (q.p / l.px - 1) * 100;
+      jm.appendChild(mk('span', chgClass(r), '평가 ' + chgText(r)));
+    }
+    row.appendChild(jm);
+    if (l.memo){
+      var memo = mk('div', 'jm');
+      memo.appendChild(mk('span', null, l.memo));
+      row.appendChild(memo);
+    }
+    box.appendChild(row);
+  });
+}
+
+/* ── 뉴스 시트 ─────────────────────────────── */
+function openNews(key){
+  var e = UM[key] || {};
+  var q = Q[key] || {};
+  var tick = e.tick || key.replace('USDT.P', '');
+  var name = e.name || '';
+  NEWS.key = key;
+  $('#nSym').textContent = tick;
+  $('#nName').textContent = name;
+  $('#nList').textContent = '';
+  $('#nSub').textContent = '뉴스를 불러오는 중…';
+  $('#newsSheet').classList.add('open');
+  if (NEWS.cache[key]){ renderNews(NEWS.cache[key]); return; }
+  fetch('api/news?key=' + encodeURIComponent(key))
+    .then(function(r){ return r.json(); })
+    .then(function(d){ NEWS.cache[key] = d; if (NEWS.key === key) renderNews(d); })
+    .catch(function(){
+      if (NEWS.key === key){
+        $('#nSub').textContent = '뉴스를 불러오지 못했어요';
+        $('#nList').textContent = '';
+        $('#nList').appendChild(mk('div', 'news-empty', '잠시 후 다시 눌러 주세요.'));
+      }
+    });
+}
+function renderNews(d){
+  var list = $('#nList');
+  var items = (d && d.items) || [];
+  var src = d && d.src && d.src !== 'none' ? d.src.replace(/\+/g, ' + ') : '';
+  $('#nSub').textContent = items.length
+    ? items.length + '건' + (src ? ' · ' + src : '') + (d.latest_ago ? ' · 최신 ' + d.latest_ago : '')
+    : (d && d.error ? d.error : '지금은 새 기사가 없어요');
+  list.textContent = '';
+  items.forEach(function(it){
+    var row = mk('div', 'news-item');
+    row.appendChild(mk('h3', null, it.t));
+    row.appendChild(mk('div', 'm', [it.p, ago(it.at)].filter(Boolean).join(' · ')));
+    if (it.s) row.appendChild(mk('p', null, it.s));
+    list.appendChild(row);
+  });
+  if (!items.length) list.appendChild(mk('div', 'news-empty', '기사가 없어요.'));
+}
+function closeNews(){ $('#newsSheet').classList.remove('open'); NEWS.key = null; }
+
+/* ── 히트맵 타일 시트 ──────────────────────── */
+function openTile(key){
+  var e = UM[key] || {};
+  var q = Q[key] || {};
+  TILE.key = key;
+  $('#tSym').textContent = e.tick || key.replace('USDT.P', '');
+  $('#tName').textContent = e.name || '';
+  $('#tSub').textContent = q.p == null ? '시세 없음'
+    : fmtPrice(q.p) + ' · ' + chgText(q.ch) + ' · ' + (q.turn == null ? '–' : fmtTurn(q.turn)) + ' USDT';
+  var tw = $('#tWatch');
+  tw.textContent = watchOf(key) ? '✓ 관심종목' : '+ 관심종목';
+  tw.classList.toggle('on', !!watchOf(key));
+  $('#tileSheet').classList.add('open');
+}
+function closeTile(){ $('#tileSheet').classList.remove('open'); TILE.key = null; }
+function flashRow(key){
+  var row = document.querySelector('#board .row[data-key="' + key.replace(/"/g, '\\"') + '"]');
+  if (!row) return;
+  row.classList.add('flash');
+  if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block:'center' });
+  window.setTimeout(function(){ row.classList.remove('flash'); }, 1600);
+}
+
+/* ── 보기/탭 전환 ──────────────────────────── */
+function setView(v){
+  S.view = v === 'heat' ? 'heat' : 'list';
+  $$('.vb').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
+  $('#listView').classList.toggle('hide', !(S.tab === 'market' && S.view === 'list'));
+  $('#heatView').classList.toggle('hide', !(S.tab === 'market' && S.view === 'heat'));
+  if (S.tab === 'market' && S.view === 'heat') ensureAllQuotes();
+  paint();
+}
+function setTab(t){
+  S.tab = t;
+  $$('#tabbar .tb').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === t); });
+  var mkt = t === 'market';
+  $('#listView').classList.toggle('hide', !(mkt && S.view === 'list'));
+  $('#heatView').classList.toggle('hide', !(mkt && S.view === 'heat'));
+  $('#modeRow').style.display = mkt ? '' : 'none';
+  $('.searchrow').style.display = mkt ? '' : 'none';
+  $('#secChips').style.display = mkt ? '' : 'none';
+  $('#condChips').style.display = mkt ? '' : 'none';
+  $('.sortrow').style.display = mkt ? '' : 'none';
+  $('.hero').style.display = mkt ? '' : 'none';
+  $('#meta').style.display = mkt ? '' : 'none';
+  $('#watchView').classList.toggle('hide', t !== 'watch');
+  $('#logView').classList.toggle('hide', t !== 'log');
+  if (mkt && S.view === 'heat') ensureAllQuotes();
+  paint();
+}
+
+/* ── 시세 요청 ─────────────────────────────── */
+var busyAll = false;
+function ensureAllQuotes(){
+  if (busyAll) return;
+  for (var i = 0; i < U.length; i++){ if (!Q[U[i].key]) break; }
+  if (i >= U.length) return;
+  busyAll = true;
+  fetch('api/prices', { cache:'no-store' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ ingest(d); })
+    .catch(function(){})
+    .then(function(){ busyAll = false; });
+}
+function ensureQuotes(){
+  var rows = $$('#board .row'), missing = [], i;
+  for (i = 0; i < rows.length; i++){
+    var k = rows[i].getAttribute('data-key');
+    if (k && !Q[k] && !ASKED[k]){ ASKED[k] = 1; missing.push(k); }
+  }
+  var ws = watches();
+  for (i = 0; i < ws.length; i++){
+    var wk = ws[i].key;
+    if (wk && !Q[wk] && !ASKED[wk]){ ASKED[wk] = 1; missing.push(wk); }
+  }
+  if (!missing.length) return;
+  var chunk = missing.slice(0, 120);
+  fetch('api/prices?keys=' + encodeURIComponent(chunk.join(',')), { cache:'no-store' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (d && d.schema === 2){ mergeQ(d.q); paint(); } })
+    .catch(function(){ for (var j = 0; j < chunk.length; j++) delete ASKED[chunk[j]]; });
+}
+
+function paint(){
+  if (!U.length) return;
+  var items = filtered();
+  var shown = 0;
+  if (S.tab === 'market'){
+    paintHero();
+    if (S.view === 'list') shown = renderRows(items);
+    else heatRender(items);
+  }
+  paintMeta(shown, items.length);
+  if (S.tab === 'watch') paintWatch();
+  if (S.tab === 'log') paintLog();
+  ensureQuotes();
+}
+
+/* ── 이벤트 ───────────────────────────────── */
+document.body.addEventListener('click', function(e){
+  var t = e.target;
+  var chip = t.closest ? t.closest('.chip') : null;
+  if (chip && chip.parentNode && chip.parentNode.id === 'secChips'){
+    var sv = chip.getAttribute('data-sec');
+    if (sv === 'all') S.secs = [];
+    else {
+      var ix = S.secs.indexOf(sv);
+      if (ix >= 0) S.secs.splice(ix, 1); else S.secs.push(sv);
+    }
+    S.limit = PAGE;
+    renderChips(); paint(); return;
+  }
+  if (chip && chip.parentNode && chip.parentNode.id === 'sortChips'){
+    var sk = chip.getAttribute('data-sort');
+    var defD = (sk === 'price') ? 1 : -1;
+    var idx = -1;
+    for (var j = 0; j < S.sorts.length; j++){ if (S.sorts[j].k === sk){ idx = j; break; } }
+    if (idx >= 0){
+      if (S.sorts.length === 1) S.sorts[0].d = -S.sorts[0].d;
+      else if (S.sorts[idx].d === defD) S.sorts[idx].d = -S.sorts[idx].d;
+      else S.sorts.splice(idx, 1);
+    } else {
+      S.sorts.push({k:sk, d:defD});
+    }
+    S.sort = S.sorts[0].k; S.dir = S.sorts[0].d;
+    S.limit = PAGE;
+    renderChips(); paint(); return;
+  }
+  var cchip = t.closest ? t.closest('[data-cond]') : null;
+  if (cchip && cchip.closest('#condChips')){
+    var grp = cchip.getAttribute('data-cgrp');
+    var arr = grp === 'chg' ? S.chg : (grp === 'tech' ? S.tech : (grp === 'turn' ? S.turn : S.mcap));
+    var cv = cchip.getAttribute('data-cond');
+    var ci = arr.indexOf(cv);
+    if (ci >= 0) arr.splice(ci, 1); else arr.push(cv);
+    S.limit = PAGE;
+    renderConds(); paint(); return;
+  }
+  var vb = t.closest ? t.closest('.vb') : null;
+  if (vb) { setView(vb.getAttribute('data-view')); return; }
+  var tb = t.closest ? t.closest('.tb') : null;
+  if (tb) { setTab(tb.getAttribute('data-tab')); return; }
+  var hm = t.closest ? t.closest('.hmenu') : null;
+  if (hm) { openTile(hm.getAttribute('data-key')); return; }
+  var chb = t.closest ? t.closest('.ch.alt') : null;
+  if (chb){
+    var chRow = chb.closest('.row');
+    openTv((chRow && chRow.getAttribute('data-key')) || chb.getAttribute('data-key'));
+    return;
+  }
+  var st = t.closest ? t.closest('.st') : null;
+  if (st) { toggleWatch(st.getAttribute('data-key')); return; }
+  var nb = t.closest ? t.closest('.nb') : null;
+  if (nb) { openNews(nb.getAttribute('data-key')); return; }
+  var del = t.closest ? t.closest('[data-del]') : null;
+  if (del){
+    var k = del.getAttribute('data-del');
+    try { localStorage.removeItem(k); } catch (err) {}
+    paint();
+    return;
+  }
+  var hlink = t.closest ? t.closest('.hlink') : null;
+  if (hlink && hlink.tagName !== 'A'){
+    var tile = t.closest('.htile');
+    if (tile) openTile(tile.getAttribute('data-key'));
+    return;
+  }
+});
+$('#dirBtn').addEventListener('click', function(){
+  S.dir = -S.dir;
+  renderChips(); paint();
+});
+$('#refreshBtn').addEventListener('click', function(){
+  if (S.busy) return;
+  S.busy = true;
+  var b = this;
+  b.classList.add('spin');
+  fetch('api/refresh').then(function(r){ return r.json(); }).then(function(d){
+    ingest(d);
+  }).catch(function(){}).then(function(){
+    S.busy = false;
+    b.classList.remove('spin');
+  });
+});
+var searchTimer = null;
+$('#q').addEventListener('input', function(){
+  var val = this.value;
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){
+    S.q = val.trim();
+    S.limit = PAGE;
+    paint();
+  }, 120);
+});
+$('#moreBtn').addEventListener('click', function(){
+  S.limit += PAGE;
+  paint();
+});
+$('#vClose').addEventListener('click', closeTv);
+$('#tvSheet').addEventListener('click', function(e){ if (e.target === this) closeTv(); });
+$('#vCopy').addEventListener('click', function(){ tvCopy(); });
+$('#vTick').addEventListener('click', function(){ tvCopy(); });
+$('#txTv').addEventListener('click', function(){
+  var k = TILE.key;
+  closeTile();
+  if (k) openTv(k);
+});
+document.addEventListener('keydown', function(e){
+  if (!e || e.key !== 'Escape') return;
+  if ($('#tvSheet').classList.contains('open')) { closeTv(); return; }
+  if ($('#tileSheet').classList.contains('open')) { closeTile(); return; }
+  if ($('#newsSheet').classList.contains('open')) closeNews();
+});
+$('#nClose').addEventListener('click', closeNews);
+$('#tClose').addEventListener('click', closeTile);
+$('#tileSheet').addEventListener('click', function(e){ if (e.target === this) closeTile(); });
+$('#tNews').addEventListener('click', function(){ var k = TILE.key; closeTile(); if (k) openNews(k); });
+$('#tWatch').addEventListener('click', function(){
+  if (!TILE.key) return;
+  toggleWatch(TILE.key);
+  var tw = $('#tWatch');
+  tw.textContent = watchOf(TILE.key) ? '✓ 관심종목' : '+ 관심종목';
+  tw.classList.toggle('on', !!watchOf(TILE.key));
+});
+$('#tCard').addEventListener('click', function(){
+  var k = TILE.key;
+  closeTile();
+  if (!k) return;
+  setTab('market');
+  S.view = 'list';
+  $$('.vb').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-view') === 'list'); });
+  S.secs = []; S.chg = []; S.tech = []; S.q = '';
+  if ($('#q')) $('#q').value = '';
+  renderChips();
+  var items = filtered(), pos = -1;
+  for (var i = 0; i < items.length; i++){ if (items[i].key === k){ pos = i; break; } }
+  if (pos >= S.limit) S.limit = Math.ceil((pos + 1) / PAGE) * PAGE;
+  $('#listView').classList.remove('hide');
+  $('#heatView').classList.add('hide');
+  paint();
+  flashRow(k);
+});
+$('#newsSheet').addEventListener('click', function(e){
+  if (e.target === this) closeNews();
+});
+$('#logForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var tick = ($('#fSym').value || '').trim().toUpperCase().replace(/USDT\.P$/, '');
+  if (!tick) return;
+  var key = tick + 'USDT.P';
+  var q = Q[key] || {};
+  var en = UM[key] || {};
+  var rec = {
+    tick: tick,
+    name: en.name || '',
+    side: $('#fSide').value,
+    px: ($('#fPx').value || '').replace(/,/g, ''),
+    qty: ($('#fQty').value || '').replace(/,/g, ''),
+    memo: ($('#fMemo').value || '').trim(),
+    at: new Date().toISOString()
+  };
+  try {
+    localStorage.setItem('bn_log_' + Date.now(), JSON.stringify(rec));
+  } catch (err) {}
+  $('#fSym').value = ''; $('#fPx').value = ''; $('#fQty').value = ''; $('#fMemo').value = '';
+  paintLog();
+});
+window.addEventListener('resize', function(){
+  if (S.tab === 'market' && S.view === 'heat') heatRender(filtered());
+});
+
+/* 화면이 보이는 동안에만 90초마다 보이는 줄 + 관심종목 시세를 조용히 다시 받는다 */
+function beat(){
+  if (S.busy) return;
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  if (!U.length) return;
+  var keys = [], seen = {};
+  $$('#board .row').forEach(function(r){
+    var k = r.getAttribute('data-key');
+    if (k && !seen[k]){ seen[k] = 1; keys.push(k); }
+  });
+  watches().forEach(function(w){
+    if (w.key && !seen[w.key]){ seen[w.key] = 1; keys.push(w.key); }
+  });
+  if (!keys.length) return;
+  S.busy = true;
+  fetch('api/prices?keys=' + encodeURIComponent(keys.slice(0, 160).join(',')), { cache:'no-store' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (d && d.schema === 2 && d.q) ingest(d); })
+    .catch(function(){})
+    .then(function(){ S.busy = false; });
+}
+setInterval(beat, 90000);
+document.addEventListener('visibilitychange', function(){
+  if (!document.visibilityState || document.visibilityState === 'visible') beat();
+});
+
+/* ── 시작 ─────────────────────────────────── */
+(function boot(){
+  initStatic();
+  renderConds();
+  var seeded = false;
+  if (window.initialData && window.initialData.schema === 2 && window.initialData.u && window.initialData.u.length){
+    seeded = true;
+    ingest(window.initialData);
+  }
+  if (!seeded){
+    fetch('api/load', { cache:'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(ingest)
+      .catch(function(){});
+  }
+})();
+</script>
+</body>
+</html>

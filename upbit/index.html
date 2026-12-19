@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<script>
+(function(){
+  const origFetch = window.fetch;
+  let cached = null;
+  async function loadJson(){
+    if (!cached){
+      const r = await origFetch("./data.json?t=" + Date.now());
+      cached = await r.json();
+    }
+    return cached;
+  }
+  window.fetch = async function(input, init){
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url.includes("api/load") || url.includes("api/refresh") || url.includes("api/prices") || url.includes("api/coins") || url.includes("api/stocks")){
+      const d = await loadJson();
+      return new Response(JSON.stringify(d), {status: 200, headers: {"Content-Type": "application/json"}});
+    }
+    return origFetch.apply(this, arguments);
+  };
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>업비트 전체</title>
+<!-- 업비트 원화 마켓 전 종목(거래대금 순) · 상위 97종목은 트뷰 정적 링크, 나머지는 티커 복사 시트(정적 링크 1개 공용) · 검색·더 보기·히트맵·뉴스·관심종목 -->
+<style>
+  :root{
+    --bg:#eef1f7; --card:#ffffff; --ink:#0b1728; --dim:#61708a; --line:#dbe2ef;
+    --brand:#093687; --accent:#0a4fd8; --accent-soft:rgba(10,79,216,.10);
+    --up:#e5322d; --down:#2f6cf0; --flat:#6b7787;
+    --hero:#081a3a; --hero2:#0d2a5c; --hero-ink:#eef4ff; --hero-dim:#93a8c9; --gold:#f5b60a;
+    --track:#e6ebf5; --chip:#ffffff;
+    --h-u4:#9d130c; --h-u3:#c0201a; --h-u2:#d8453c; --h-u1:#bf5a52;
+    --h-0:#5d6d84; --h-d1:#5a7fd8; --h-d2:#3d68d6; --h-d3:#2649b0; --h-d4:#162f74;
+    --tile-ink:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#070b14; --card:#0f1727; --ink:#e8eefb; --dim:#8595b0; --line:#1d2839;
+      --brand:#7ea8ff; --accent:#4f8cff; --accent-soft:rgba(79,140,255,.14);
+      --up:#ff5a52; --down:#5b95ff; --flat:#8595b0;
+      --hero:#0a1424; --hero2:#102243; --hero-ink:#eaf1ff; --hero-dim:#8ba0c2; --gold:#fbbf24;
+      --track:#1a2333; --chip:#121b2b;
+      --h-u4:#8a120c; --h-u3:#ac1e18; --h-u2:#c4342c; --h-u1:#8a4a46;
+      --h-0:#334154; --h-d1:#3f5f9e; --h-d2:#2a4c9e; --h-d3:#1c3576; --h-d4:#132652;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;line-height:1.42;
+    -webkit-text-size-adjust:100%}
+  body{overflow-x:hidden}
+  .wrap{max-width:940px;margin:0 auto;padding:12px 12px calc(34px + env(safe-area-inset-bottom))}
+  .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .hide{display:none !important}
+  button{font-family:inherit}
+
+  /* ── 상단 보드 ── */
+  .board{position:relative;border-radius:20px;padding:15px 15px 0;overflow:hidden;
+    background:linear-gradient(160deg,var(--hero) 0%,var(--hero2) 62%,var(--hero) 100%);
+    color:var(--hero-ink);box-shadow:0 12px 30px rgba(9,54,135,.18)}
+  .board::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 1px,transparent 1px 26px),
+      radial-gradient(120% 70% at 105% -20%,rgba(245,182,10,.18),transparent 58%)}
+  .btop{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .brand{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .brand h1{margin:0;font-family:'Black Han Sans','Pretendard',sans-serif;font-size:25px;
+    line-height:1.05;letter-spacing:-.01em}
+  .brand .sub{font-family:'Barlow Condensed',sans-serif;font-size:10.5px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--hero-dim)}
+  .btop .right{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+  .clock{font-size:11px;color:var(--hero-dim)}
+  .sync{width:31px;height:31px;border-radius:9px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.07);color:var(--hero-ink);font-size:14px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .sync.busy{animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .hero{position:relative;display:flex;align-items:flex-end;gap:12px;margin-top:11px;flex-wrap:wrap}
+  .idx{display:flex;align-items:baseline;gap:8px;min-width:0}
+  .idx .code{font-family:'Barlow Condensed',sans-serif;font-size:12px;letter-spacing:.18em;
+    color:var(--gold);padding:2px 6px;border:1px solid rgba(245,182,10,.42);border-radius:6px}
+  .idx .val{font-family:'JetBrains Mono',monospace;font-size:33px;font-weight:800;letter-spacing:-.045em;
+    line-height:1}
+  .idx .val.up{color:#ff8177}.idx .val.down{color:#8fb4ff}
+  .idx .cap{font-size:10.5px;color:var(--hero-dim);line-height:1.3}
+  .stats{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;
+    margin-top:11px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+  .stats div{min-width:0}
+  .stats b{display:block;font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:700;white-space:nowrap;letter-spacing:-.03em;
+    letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stats span{display:block;font-size:9.5px;color:var(--hero-dim);letter-spacing:.02em;margin-top:1px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stats .u b{color:#ff8b83}.stats .d b{color:#8fb4ff}
+  .tape{margin-top:10px;padding:7px 0 9px;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+  .tape-in{display:flex;gap:15px;width:max-content;white-space:nowrap;
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--hero-dim);
+    animation:slide 46s linear infinite}
+  .tape-in b{color:var(--hero-ink);font-weight:600}
+  .tape-in .u{color:#ff8b83}.tape-in .d{color:#8fb4ff}
+  @keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){.tape-in{animation:none}}
+
+  /* ── 탭 ── */
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 9px;overflow-x:visible;min-width:0}
+  .tab{flex:1 1 auto;padding:8px 10px;border-radius:11px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+  /* ── 필터·정렬·보기 ── */
+  .filters{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;min-width:0}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;overflow-x:visible;min-width:0;padding-bottom:1px}
+  .chip{flex:0 0 auto;padding:5.5px 10px;border-radius:999px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer}
+  .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .chip.pk.on{background:rgba(245,182,10,.18);border-color:#d79b05;color:#8a6100}
+  @media (prefers-color-scheme: dark){.chip.pk.on{color:#fbbf24;border-color:#fbbf24}}
+  .condchips{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .condchips .chip{font-size:11px;padding:5px 9px}
+  .sorts{display:flex;flex-wrap:wrap;gap:5px;align-items:center;overflow-x:visible;min-width:0;width:100%}
+  .sort{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:6px 9px;border-radius:9px;
+    border:1px solid var(--line);background:var(--chip);color:var(--dim);font-size:11.5px;font-weight:700;cursor:pointer}
+  .sort.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .sort i{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+  .mode{min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+    background:var(--chip);color:var(--dim);font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .mode.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--dim);
+    margin:3px 2px 8px}
+  .meta .warn{color:var(--up)}
+  .foot{font-size:10px;color:var(--dim);margin:12px 4px 0;line-height:1.55}
+  .foot b{color:var(--ink);font-weight:700}
+
+  /* ── 종목 행 ── */
+  .list{display:flex;flex-direction:column;gap:6px;min-width:0}
+  @media (min-width:700px){.list{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}}
+  .row{display:flex;align-items:stretch;gap:0;background:var(--card);border:1px solid var(--line);
+    border-left:3px solid var(--line);border-radius:12px;min-width:0;overflow:hidden}
+  .row.pk{border-left-color:var(--gold)}
+  .row.pk .sym::before{content:"★";color:#c9930a;margin-right:2px;font-style:normal}
+  @media (prefers-color-scheme: dark){.row.pk .sym::before{color:#fbbf24}}
+  .row .lnk{flex:1 1 auto;min-width:0;display:block;padding:9px 4px 8px 10px;
+    text-decoration:none;color:inherit;cursor:pointer}
+  .row .l1{display:flex;align-items:center;gap:6px;min-width:0}
+  .row .nm{font-size:13.5px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;max-width:44%;flex:0 1 auto}
+  .row .sym{font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--dim);letter-spacing:.01em;
+    flex:0 0 auto;padding:1px 4px;border-radius:4px;background:var(--track)}
+  .row .px{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:13.5px;font-weight:700;
+    letter-spacing:-.03em;white-space:nowrap;flex:0 0 auto}
+  .row .chg{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;padding:1.5px 5px;
+    border-radius:6px;background:var(--track);color:var(--flat);white-space:nowrap;flex:0 0 auto;
+    min-width:56px;text-align:right}
+  .chg.up{color:var(--up);background:rgba(229,50,45,.11)}
+  .chg.down{color:var(--down);background:rgba(47,108,240,.11)}
+  .row .l2{display:flex;align-items:center;gap:5px;margin-top:5px;min-width:0;
+    font-size:9.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
+  .row .l2 .cap{font-weight:700;color:var(--ink);opacity:.66;white-space:nowrap}
+  .row .l2 .turn{font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;min-width:0}
+  .row .l2 .tch{font-weight:700;padding:0 5px;border-radius:5px;background:var(--track);flex:0 0 auto}
+  .tch.sb{background:rgba(229,50,45,.18);color:var(--up)}
+  .tch.b{background:rgba(229,50,45,.10);color:var(--up)}
+  .tch.n{background:var(--track);color:var(--dim)}
+  .tch.s{background:rgba(47,108,240,.10);color:var(--down)}
+  .tch.ss{background:rgba(47,108,240,.18);color:var(--down)}
+  .row .l2 .rsi{font-family:'JetBrains Mono',monospace;flex:0 0 auto}
+  .rsi.hot{color:var(--up)}.rsi.cold{color:var(--down)}
+  .row .l2 .kimp{font-family:'JetBrains Mono',monospace;font-weight:700;padding:0 4px;border-radius:5px;
+    background:var(--track);color:var(--flat);flex:0 0 auto}
+  .kimp.pos{color:var(--up);background:rgba(229,50,45,.11)}
+  .kimp.neg{color:var(--down);background:rgba(47,108,240,.11)}
+  .row .l2 .bar{position:relative;flex:1 1 22px;min-width:16px;height:3px;border-radius:99px;
+    background:var(--track);overflow:hidden}
+  .row .l2 .bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;
+    background:var(--flat);opacity:.5}
+  .row .l2 .bar i.up{background:var(--up);opacity:.75}
+  .row .l2 .bar i.down{background:var(--down);opacity:.75}
+  .row.nodata{opacity:.62}
+  .row .acts{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:2px;align-content:center;
+    padding:4px 5px 4px 3px;border-left:1px dashed var(--line);width:62px}
+  .row .acts button,.row .acts a{height:21px;border-radius:6px;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-size:11px;line-height:1;cursor:pointer;padding:0;
+    display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .row .acts .ch{grid-column:1/-1;color:var(--accent);border-color:var(--accent);
+    background:var(--accent-soft);font-size:12px;font-weight:800}
+  .row .acts .st.on{color:#8a6100;border-color:#e0a907;background:rgba(245,182,10,.2)}
+  @media (prefers-color-scheme: dark){.row .acts .st.on{color:#fbbf24;border-color:#fbbf24}}
+  .row .acts .nb{color:#b45309}
+  @media (prefers-color-scheme: dark){.row .acts .nb{color:#fbbf24}}
+  .row.flash{animation:flash 1.5s ease-out}
+  @keyframes flash{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 2px transparent}}
+
+  /* ── 히트맵 ── */
+  .heatbox{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:6px;overflow:hidden}
+  .heat{position:relative;width:100%}
+  .glab{position:absolute;font-family:'Barlow Condensed',sans-serif;font-size:9.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    pointer-events:none;z-index:2}
+  .tile{position:absolute;border:0;border-radius:4px;padding:0;overflow:hidden;cursor:pointer;
+    color:var(--tile-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1px;text-align:center;line-height:1.05;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+    transition:transform .08s ease-out}
+  .tile:active{transform:scale(.97)}
+  .tile .ts{font-family:'JetBrains Mono',monospace;font-weight:800;letter-spacing:-.03em}
+  .tile .tc{font-family:'JetBrains Mono',monospace;font-weight:700;opacity:.94}
+  .tile .tn{font-weight:700;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    max-width:96%}
+  .heatempty{padding:40px 12px;text-align:center;font-size:12.5px;color:var(--dim)}
+  .heatlegend{display:flex;align-items:center;gap:3px;margin:7px 3px 0;font-size:9.5px;
+    color:var(--dim);font-family:'JetBrains Mono',monospace}
+  .heatlegend i{width:16px;height:7px;border-radius:2px;display:block}
+
+  /* ── 관심종목 ── */
+  .wsum{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+    border-radius:13px;padding:11px 13px;margin-bottom:8px}
+  .wsum .big{font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:800;letter-spacing:-.03em}
+  .wsum .lbl{font-size:10.5px;color:var(--dim);display:block;margin-top:1px}
+  .wsum .sep{width:1px;align-self:stretch;background:var(--line)}
+  .empty{font-size:12.5px;color:var(--dim);padding:22px 8px;text-align:center;line-height:1.6;
+    background:var(--card);border:1px dashed var(--line);border-radius:13px}
+  .empty b{color:var(--ink)}
+
+  /* ── 매매일지 ── */
+  .form{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:9px}
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fgrid .full{grid-column:1/-1}
+  label{display:block;font-size:10.5px;color:var(--dim);margin-bottom:3px}
+  input,select,textarea{width:100%;padding:8.5px 10px;border-radius:9px;border:1px solid var(--line);
+    background:var(--bg);color:var(--ink);font-size:13px;font-family:inherit}
+  .btn{width:100%;padding:10.5px;border:0;border-radius:10px;background:var(--accent);color:#fff;
+    font-weight:700;font-size:13px;cursor:pointer;margin-top:9px}
+  .calc{font-size:10.5px;color:var(--dim);margin-top:6px;font-family:'JetBrains Mono',monospace}
+  .logrow{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:9px 11px;
+    margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .logrow .l1{font-size:12.5px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+  .logrow .l2{font-size:10.5px;color:var(--dim);margin-top:2px;font-family:'JetBrains Mono',monospace;
+    overflow-wrap:anywhere}
+  .logrow .side{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;white-space:nowrap;
+    margin-left:4px}
+  .side.buy{color:var(--up);background:rgba(229,50,45,.12)}
+  .side.sell{color:var(--down);background:rgba(47,108,240,.12)}
+  .side.acc{color:var(--accent);background:var(--accent-soft)}
+  .logrow .rm{border:0;background:transparent;color:var(--dim);font-size:10.5px;cursor:pointer;
+    text-decoration:underline;padding:0;flex:0 0 auto}
+  .lsum{display:flex;gap:10px;margin-bottom:8px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+  .lsum b{font-family:'JetBrains Mono',monospace;color:var(--ink)}
+
+  /* ── 바텀시트(공용) ── */
+  body.sheet-open{overflow:hidden}
+  .sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+  .sheet-wrap.hide{display:none !important}
+  .sheet-bg{position:absolute;inset:0;background:rgba(6,12,26,.5);animation:fadein .16s ease-out}
+  .sheet{position:relative;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;
+    background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;
+    box-shadow:0 -18px 44px rgba(0,0,0,.3);animation:rise .2s cubic-bezier(.2,.9,.3,1)}
+  @keyframes rise{from{transform:translateY(18px);opacity:.5}to{transform:none;opacity:1}}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.sheet,.sheet-bg{animation:none}}
+  .sheet-grip{width:34px;height:4px;border-radius:99px;background:var(--line);margin:8px auto 0;flex:0 0 auto}
+  .sheet-top{display:flex;align-items:flex-start;gap:10px;padding:8px 15px;border-bottom:1px solid var(--line);
+    flex:0 0 auto}
+  .sheet-who{min-width:0;flex:1 1 auto}
+  .kicker{display:block;font-family:'Barlow Condensed',sans-serif;font-size:10.5px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--dim)}
+  .sheet-who h2{margin:1px 0 0;font-size:18px;line-height:1.24;letter-spacing:-.02em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-sub{display:block;margin-top:2px;font-family:'JetBrains Mono',monospace;font-size:10.5px;
+    color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-x{flex:0 0 auto;width:31px;height:31px;border-radius:50%;border:1px solid var(--line);
+    background:var(--chip);color:var(--dim);font-size:13px;line-height:1;cursor:pointer}
+  .sheet-body{flex:1 1 auto;min-height:120px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:6px 15px 10px}
+  .sheet-foot{flex:0 0 auto;padding:9px 15px calc(11px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);background:var(--card)}
+  .shlinks{display:flex;flex-direction:column;gap:6px}
+  .shl{display:block;text-align:center;padding:11px;border-radius:11px;background:var(--accent);
+    color:#fff;text-decoration:none;font-size:13px;font-weight:800}
+  .shl.alt{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
+  .sact{display:flex;gap:6px;margin-top:7px}
+  .sact button{flex:1 1 0;padding:9px 6px;border-radius:10px;border:1px solid var(--line);
+    background:var(--chip);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer}
+  .sact button.on{color:#8a6100;border-color:#e0a907;background:rgba(245,182,10,.18)}
+  @media (prefers-color-scheme: dark){.sact button.on{color:#fbbf24;border-color:#fbbf24}}
+
+  /* 상세 시트 내용 */
+  .dpx{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px}
+  .dpx b{font-family:'JetBrains Mono',monospace;font-size:27px;font-weight:800;letter-spacing:-.045em}
+  .dpx span{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700}
+  .dpx span.up{color:var(--up)}.dpx span.down{color:var(--down)}
+  .dbar{position:relative;height:4px;border-radius:99px;background:var(--track);margin:10px 0 4px}
+  .dbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--flat);opacity:.45}
+  .dbar u{position:absolute;top:50%;width:8px;height:8px;border-radius:50%;background:var(--flat);
+    transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--card)}
+  .dbar u.up{background:var(--up)}.dbar u.down{background:var(--down)}
+  .dlo{display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim);
+    font-family:'JetBrains Mono',monospace}
+  .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}
+  .dcell{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
+  .dcell span{display:block;font-size:9.5px;color:var(--dim)}
+  .dcell b{display:block;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+    margin-top:2px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dnote{font-size:10.5px;color:var(--dim);margin-top:9px;line-height:1.5}
+
+  /* 뉴스 시트 */
+  .news-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--dim);
+    padding:8px 2px 2px}
+  .news-meta .warn{color:var(--up)}
+  .news-item{border-bottom:1px dashed var(--line);padding:10px 2px}
+  .news-item:last-child{border-bottom:0}
+  .ni-top{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--dim);min-width:0}
+  .ni-press{font-weight:800;color:var(--ink);opacity:.74;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;max-width:60%}
+  .ni-title{font-size:13px;font-weight:700;line-height:1.36;margin-top:3px;letter-spacing:-.01em;
+    overflow-wrap:anywhere}
+  .ni-sum{font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:4px;overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .news-item.open .ni-sum{display:block;-webkit-line-clamp:unset;overflow:visible}
+  .ni-more{display:inline-block;font-size:10px;font-weight:800;color:var(--accent);margin-top:4px}
+  .news-item:not(.open) .ni-more::after{content:"요약 더 보기"}
+  .news-item.open .ni-more::after{content:"접기"}
+  .sk{padding:11px 2px;border-bottom:1px dashed var(--line)}
+  .sk i{display:block;height:9px;border-radius:5px;background:var(--track);margin-bottom:7px;
+    animation:sk 1.2s ease-in-out infinite}
+  .sk i:nth-child(1){width:36%}.sk i:nth-child(2){width:92%;height:11px}
+  .sk i:nth-child(3){width:70%;margin-bottom:0}
+  @keyframes sk{0%{opacity:.5}50%{opacity:1}100%{opacity:.5}}
+  .news-msg{text-align:center;padding:26px 10px;font-size:12.5px;color:var(--dim);line-height:1.55}
+  .news-msg b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:4px}
+  .news-retry{margin-top:11px;padding:8px 15px;border-radius:9px;border:1px solid var(--accent);
+    background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:12px;cursor:pointer}
+
+  /* 트뷰 티커 시트 */
+  .tvtick{display:block;margin:10px 0 8px;padding:13px 12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:16.5px;
+    font-weight:800;letter-spacing:-.02em;text-align:center;overflow-wrap:anywhere;
+    -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  .tvtick::selection{background:var(--accent);color:#fff}
+  .tvstat{margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:12px;font-weight:700;
+    line-height:1.45;text-align:center;background:var(--accent-soft);color:var(--accent);
+    overflow-wrap:anywhere}
+  .tvstat.warn{background:rgba(229,50,45,.12);color:var(--up)}
+  @media (prefers-color-scheme: dark){.tvstat.warn{color:#ff8b83}}
+  .tvhow{font-size:11px;color:var(--dim);line-height:1.6;margin:0;padding-left:17px}
+  .tvhow li{margin-bottom:2px}
+  .tvhow b{color:var(--ink);opacity:.8}
+  .tvwho{margin:9px 0 0;font-size:11px;color:var(--dim);text-align:center}
+
+  /* ── 전체 종목: 검색·더 보기·링크 없는 줄 ── */
+  .search{margin:0 0 7px}
+  .search input{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);
+    background:var(--chip);color:var(--ink);font-size:13px;font-family:inherit}
+  .search input::placeholder{color:var(--dim)}
+  .more{width:100%;padding:12px;margin-top:9px;border-radius:11px;border:1px dashed var(--line);
+    background:var(--card);color:var(--ink);font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}
+  .more:active{background:var(--accent-soft)}
+  .shl.off{background:var(--track);color:var(--dim);font-weight:700;border:1px dashed var(--line);
+    font-size:12px;padding:9px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="board">
+    <div class="btop">
+      <div class="brand">
+        <h1>업비트 전체</h1>
+        <span class="sub">Upbit · KRW Market All</span>
+      </div>
+      <div class="right">
+        <span class="clock mono" id="clock">--:--</span>
+        <button class="sync" id="syncBtn" type="button" aria-label="새로고침">⟳</button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="idx">
+        <span class="code">KRW ALL</span>
+        <span class="val" id="ubVal">–</span>
+        <span class="cap" id="ubCap">동일가중<br>24h 평균</span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="u"><b id="sUp">–</b><span>상승</span></div>
+      <div><b id="sFlat">–</b><span>보합</span></div>
+      <div class="d"><b id="sDown">–</b><span>하락</span></div>
+      <div><b id="sKimp">–</b><span>평균 김프</span></div>
+      <div><b id="sFx">–</b><span>1$ 환율</span></div>
+    </div>
+
+    <div class="tape"><div class="tape-in" id="tape"></div></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab on" type="button" data-view="board">📊 보드</button>
+    <button class="tab" type="button" data-view="watch">⭐ 관심종목</button>
+    <button class="tab" type="button" data-view="log">📝 매매일지</button>
+  </nav>
+
+  <div id="hdr-board" class="filters">
+    <div class="search"><input id="q" type="search" placeholder="종목명·심볼 검색 (예: BTC, 리플)" autocomplete="off" enterkeyhint="search"></div>
+    <div class="chips" id="secChips"></div>
+    <div id="condChips" class="condchips">
+      <div class="chips" id="condChg"></div>
+      <div class="chips" id="condTech"></div>
+      <div class="chips" id="condTurn"></div>
+      <div class="chips" id="condMcap"></div>
+    </div>
+    <div class="modes" id="modeRow">
+      <button class="mode on" type="button" data-mode="list">📋 리스트</button>
+      <button class="mode" type="button" data-mode="heat">🟩 히트맵</button>
+    </div>
+    <div class="sorts" id="sortRow">
+      <button class="sort on" type="button" data-sort="rate"><i>↓</i> 등락률</button>
+      <button class="sort" type="button" data-sort="turn"><i>↓</i> 거래대금</button>
+      <button class="sort" type="button" data-sort="price"><i>↓</i> 현재가</button>
+      <button class="sort" type="button" data-sort="tech"><i>↓</i> 테크니컬</button>
+      <button class="sort" type="button" data-sort="mcap"><i>↓</i> 시총</button>
+      <button class="sort" type="button" data-sort="kimp"><i>↓</i> 김프</button>
+    </div>
+  </div>
+
+  <div id="hdr-watch" class="hide">
+    <div class="wsum">
+      <div>
+        <span class="big" id="wCount">0</span>
+        <span class="lbl">담은 종목</span>
+      </div>
+      <div class="sep"></div>
+      <div>
+        <span class="big" id="wAvg">–</span>
+        <span class="lbl">평균 등락률</span>
+      </div>
+      <div class="sep"></div>
+      <div>
+        <span class="big" id="wMood" style="font-size:14px">–</span>
+        <span class="lbl">상승 / 하락</span>
+      </div>
+    </div>
+    <div class="chips" id="wSortRow" style="margin-bottom:8px">
+      <button class="chip on" type="button" data-wsort="rate">등락률</button>
+      <button class="chip" type="button" data-wsort="turn">거래대금</button>
+      <button class="chip" type="button" data-wsort="mcap">시총</button>
+    </div>
+  </div>
+
+  <div class="meta" id="meta"></div>
+
+  <div id="list" class="list"><div class="row" data-k="BTC" data-sec="메이저(L1)" data-pick="1" data-i="0"><div class="lnk"><span class="l1"><b class="nm">비트코인</b><em class="sym">BTC</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-BTCKRW/" aria-label="비트코인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="USDT" data-sec="스테이블" data-i="1"><div class="lnk"><span class="l1"><b class="nm">테더</b><em class="sym">USDT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-USDTKRW/" aria-label="테더 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="O" data-sec="DeFi" data-i="2"><div class="lnk"><span class="l1"><b class="nm">오원익스체인지</b><em class="sym">O</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-OKRW/" aria-label="오원익스체인지 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="XRP" data-sec="메이저(L1)" data-pick="1" data-i="3"><div class="lnk"><span class="l1"><b class="nm">리플</b><em class="sym">XRP</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-XRPKRW/" aria-label="리플 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ETH" data-sec="메이저(L1)" data-pick="1" data-i="4"><div class="lnk"><span class="l1"><b class="nm">이더리움</b><em class="sym">ETH</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ETHKRW/" aria-label="이더리움 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="CAP" data-sec="DeFi" data-i="6"><div class="lnk"><span class="l1"><b class="nm">캡(Cap)</b><em class="sym">CAP</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-CAPKRW/" aria-label="캡(Cap) 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="SOL" data-sec="메이저(L1)" data-pick="1" data-i="7"><div class="lnk"><span class="l1"><b class="nm">솔라나</b><em class="sym">SOL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-SOLKRW/" aria-label="솔라나 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="HUNT" data-sec="김치/결제" data-i="8"><div class="lnk"><span class="l1"><b class="nm">헌트</b><em class="sym">HUNT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-HUNTKRW/" aria-label="헌트 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="WLD" data-sec="AI/데이터" data-pick="1" data-i="9"><div class="lnk"><span class="l1"><b class="nm">월드코인</b><em class="sym">WLD</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-WLDKRW/" aria-label="월드코인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ENA" data-sec="DeFi" data-pick="1" data-i="10"><div class="lnk"><span class="l1"><b class="nm">에테나</b><em class="sym">ENA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ENAKRW/" aria-label="에테나 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="EGLD" data-sec="메이저(L1)" data-i="11"><div class="lnk"><span class="l1"><b class="nm">멀티버스엑스</b><em class="sym">EGLD</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-EGLDKRW/" aria-label="멀티버스엑스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="CFX" data-sec="메이저(L1)" data-i="12"><div class="lnk"><span class="l1"><b class="nm">콘플럭스</b><em class="sym">CFX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-CFXKRW/" aria-label="콘플럭스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="LIT" data-sec="DeFi" data-i="13"><div class="lnk"><span class="l1"><b class="nm">라이터(Lighter)</b><em class="sym">LIT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-LITKRW/" aria-label="라이터(Lighter) 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="FF" data-sec="DeFi" data-i="14"><div class="lnk"><span class="l1"><b class="nm">팔콘파이낸스</b><em class="sym">FF</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-FFKRW/" aria-label="팔콘파이낸스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="NEAR" data-sec="메이저(L1)" data-i="15"><div class="lnk"><span class="l1"><b class="nm">니어프로토콜</b><em class="sym">NEAR</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-NEARKRW/" aria-label="니어프로토콜 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="DOGE" data-sec="밈/커뮤니티" data-i="16"><div class="lnk"><span class="l1"><b class="nm">도지코인</b><em class="sym">DOGE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-DOGEKRW/" aria-label="도지코인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="XLM" data-sec="메이저(L1)" data-i="17"><div class="lnk"><span class="l1"><b class="nm">스텔라루멘</b><em class="sym">XLM</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-XLMKRW/" aria-label="스텔라루멘 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="VTHO" data-sec="L2/인프라" data-i="18"><div class="lnk"><span class="l1"><b class="nm">비토르토큰</b><em class="sym">VTHO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-VTHOKRW/" aria-label="비토르토큰 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="TRUST" data-sec="AI/데이터" data-i="19"><div class="lnk"><span class="l1"><b class="nm">인튜이션</b><em class="sym">TRUST</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-TRUSTKRW/" aria-label="인튜이션 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="SKY" data-sec="DeFi" data-i="20"><div class="lnk"><span class="l1"><b class="nm">스카이프로토콜</b><em class="sym">SKY</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-SKYKRW/" aria-label="스카이프로토콜 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="MIRA" data-sec="AI/데이터" data-i="21"><div class="lnk"><span class="l1"><b class="nm">미라네트워크</b><em class="sym">MIRA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-MIRAKRW/" aria-label="미라네트워크 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="TAIKO" data-sec="L2/인프라" data-i="22"><div class="lnk"><span class="l1"><b class="nm">타이코</b><em class="sym">TAIKO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-TAIKOKRW/" aria-label="타이코 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="PIEVERSE" data-sec="김치/결제" data-i="23"><div class="lnk"><span class="l1"><b class="nm">파이버스</b><em class="sym">PIEVERSE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-PIEVERSEKRW/" aria-label="파이버스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="NMR" data-sec="AI/데이터" data-i="24"><div class="lnk"><span class="l1"><b class="nm">뉴메레르</b><em class="sym">NMR</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-NMRKRW/" aria-label="뉴메레르 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ARX" data-sec="L2/인프라" data-i="25"><div class="lnk"><span class="l1"><b class="nm">아르키움</b><em class="sym">ARX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ARXKRW/" aria-label="아르키움 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="AVNT" data-sec="DeFi" data-i="26"><div class="lnk"><span class="l1"><b class="nm">베란타</b><em class="sym">AVNT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-AVNTKRW/" aria-label="베란타 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="TRUMP" data-sec="밈/커뮤니티" data-i="27"><div class="lnk"><span class="l1"><b class="nm">오피셜트럼프</b><em class="sym">TRUMP</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-TRUMPKRW/" aria-label="오피셜트럼프 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ARK" data-sec="L2/인프라" data-i="28"><div class="lnk"><span class="l1"><b class="nm">아크</b><em class="sym">ARK</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ARKKRW/" aria-label="아크 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ONDO" data-sec="DeFi" data-pick="1" data-i="29"><div class="lnk"><span class="l1"><b class="nm">온도파이낸스</b><em class="sym">ONDO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ONDOKRW/" aria-label="온도파이낸스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="BARD" data-sec="DeFi" data-i="30"><div class="lnk"><span class="l1"><b class="nm">롬바드</b><em class="sym">BARD</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-BARDKRW/" aria-label="롬바드 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ADA" data-sec="메이저(L1)" data-i="31"><div class="lnk"><span class="l1"><b class="nm">에이다</b><em class="sym">ADA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ADAKRW/" aria-label="에이다 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="RITUAL" data-sec="AI/데이터" data-i="32"><div class="lnk"><span class="l1"><b class="nm">리추얼</b><em class="sym">RITUAL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-RITUALKRW/" aria-label="리추얼 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="KAVA" data-sec="DeFi" data-i="33"><div class="lnk"><span class="l1"><b class="nm">카바</b><em class="sym">KAVA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-KAVAKRW/" aria-label="카바 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="POWR" data-sec="DeFi" data-i="34"><div class="lnk"><span class="l1"><b class="nm">파워렛저</b><em class="sym">POWR</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-POWRKRW/" aria-label="파워렛저 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="WLFI" data-sec="DeFi" data-i="35"><div class="lnk"><span class="l1"><b class="nm">월드리버티파이낸셜</b><em class="sym">WLFI</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-WLFIKRW/" aria-label="월드리버티파이낸셜 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="LPT" data-sec="AI/데이터" data-i="36"><div class="lnk"><span class="l1"><b class="nm">라이브피어</b><em class="sym">LPT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-LPTKRW/" aria-label="라이브피어 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="FLUID" data-sec="DeFi" data-i="37"><div class="lnk"><span class="l1"><b class="nm">플루이드</b><em class="sym">FLUID</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-FLUIDKRW/" aria-label="플루이드 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="HYPE" data-sec="DeFi" data-pick="1" data-i="38"><div class="lnk"><span class="l1"><b class="nm">하이퍼리퀴드</b><em class="sym">HYPE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-HYPEKRW/" aria-label="하이퍼리퀴드 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="USDS" data-sec="스테이블" data-i="39"><div class="lnk"><span class="l1"><b class="nm">USDS(스카이)</b><em class="sym">USDS</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-USDSKRW/" aria-label="USDS(스카이) 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="SUI" data-sec="메이저(L1)" data-pick="1" data-i="40"><div class="lnk"><span class="l1"><b class="nm">수이</b><em class="sym">SUI</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-SUIKRW/" aria-label="수이 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ALGO" data-sec="메이저(L1)" data-i="41"><div class="lnk"><span class="l1"><b class="nm">알고랜드</b><em class="sym">ALGO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ALGOKRW/" aria-label="알고랜드 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="PEPE" data-sec="밈/커뮤니티" data-i="42"><div class="lnk"><span class="l1"><b class="nm">페페</b><em class="sym">PEPE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-PEPEKRW/" aria-label="페페 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="XPL" data-sec="DeFi" data-i="43"><div class="lnk"><span class="l1"><b class="nm">플라즈마</b><em class="sym">XPL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-XPLKRW/" aria-label="플라즈마 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="LINK" data-sec="L2/인프라" data-pick="1" data-i="44"><div class="lnk"><span class="l1"><b class="nm">체인링크</b><em class="sym">LINK</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-LINKKRW/" aria-label="체인링크 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="IOTX" data-sec="L2/인프라" data-i="45"><div class="lnk"><span class="l1"><b class="nm">아이오텍스</b><em class="sym">IOTX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-IOTXKRW/" aria-label="아이오텍스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="CFG" data-sec="DeFi" data-i="46"><div class="lnk"><span class="l1"><b class="nm">센트리퓨즈</b><em class="sym">CFG</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-CFGKRW/" aria-label="센트리퓨즈 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="HIVE" data-sec="게임/NFT" data-i="47"><div class="lnk"><span class="l1"><b class="nm">하이브</b><em class="sym">HIVE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-HIVEKRW/" aria-label="하이브 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="DATA" data-sec="AI/데이터" data-i="48"><div class="lnk"><span class="l1"><b class="nm">데이터네트워크</b><em class="sym">DATA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-DATAKRW/" aria-label="데이터네트워크 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="MMT" data-sec="DeFi" data-i="49"><div class="lnk"><span class="l1"><b class="nm">모멘텀</b><em class="sym">MMT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-MMTKRW/" aria-label="모멘텀 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="PROM" data-sec="L2/인프라" data-i="50"><div class="lnk"><span class="l1"><b class="nm">프롬</b><em class="sym">PROM</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-PROMKRW/" aria-label="프롬 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="GRVT" data-sec="DeFi" data-i="51"><div class="lnk"><span class="l1"><b class="nm">그래비티토큰</b><em class="sym">GRVT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-GRVTKRW/" aria-label="그래비티토큰 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="KITE" data-sec="AI/데이터" data-i="52"><div class="lnk"><span class="l1"><b class="nm">카이트</b><em class="sym">KITE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-KITEKRW/" aria-label="카이트 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="MON" data-sec="메이저(L1)" data-i="53"><div class="lnk"><span class="l1"><b class="nm">모나드</b><em class="sym">MON</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-MONKRW/" aria-label="모나드 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="STRK" data-sec="L2/인프라" data-i="54"><div class="lnk"><span class="l1"><b class="nm">스타크넷</b><em class="sym">STRK</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-STRKKRW/" aria-label="스타크넷 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="BIRB" data-sec="게임/NFT" data-i="55"><div class="lnk"><span class="l1"><b class="nm">문버즈</b><em class="sym">BIRB</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-BIRBKRW/" aria-label="문버즈 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="STX" data-sec="L2/인프라" data-i="56"><div class="lnk"><span class="l1"><b class="nm">스택스</b><em class="sym">STX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-STXKRW/" aria-label="스택스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ARB" data-sec="L2/인프라" data-pick="1" data-i="57"><div class="lnk"><span class="l1"><b class="nm">아비트럼</b><em class="sym">ARB</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ARBKRW/" aria-label="아비트럼 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ORBS" data-sec="김치/결제" data-i="58"><div class="lnk"><span class="l1"><b class="nm">오브스</b><em class="sym">ORBS</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ORBSKRW/" aria-label="오브스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ELSA" data-sec="AI/데이터" data-i="59"><div class="lnk"><span class="l1"><b class="nm">헤이엘사</b><em class="sym">ELSA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ELSAKRW/" aria-label="헤이엘사 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="IMX" data-sec="게임/NFT" data-i="60"><div class="lnk"><span class="l1"><b class="nm">이뮤터블엑스</b><em class="sym">IMX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-IMXKRW/" aria-label="이뮤터블엑스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="FIL" data-sec="L2/인프라" data-i="61"><div class="lnk"><span class="l1"><b class="nm">파일코인</b><em class="sym">FIL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-FILKRW/" aria-label="파일코인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="CHIP" data-sec="DeFi" data-i="62"><div class="lnk"><span class="l1"><b class="nm">USD.AI</b><em class="sym">CHIP</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-CHIPKRW/" aria-label="USD.AI 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="TRX" data-sec="메이저(L1)" data-i="63"><div class="lnk"><span class="l1"><b class="nm">트론</b><em class="sym">TRX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-TRXKRW/" aria-label="트론 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="AKT" data-sec="L2/인프라" data-i="64"><div class="lnk"><span class="l1"><b class="nm">아카시네트워크</b><em class="sym">AKT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-AKTKRW/" aria-label="아카시네트워크 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="HBAR" data-sec="메이저(L1)" data-i="65"><div class="lnk"><span class="l1"><b class="nm">헤데라</b><em class="sym">HBAR</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-HBARKRW/" aria-label="헤데라 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="UNI" data-sec="DeFi" data-pick="1" data-i="66"><div class="lnk"><span class="l1"><b class="nm">유니스왑</b><em class="sym">UNI</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-UNIKRW/" aria-label="유니스왑 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="AAVE" data-sec="DeFi" data-pick="1" data-i="67"><div class="lnk"><span class="l1"><b class="nm">에이브</b><em class="sym">AAVE</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-AAVEKRW/" aria-label="에이브 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="RED" data-sec="L2/인프라" data-i="68"><div class="lnk"><span class="l1"><b class="nm">레드스톤</b><em class="sym">RED</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-REDKRW/" aria-label="레드스톤 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="PONS" data-sec="DeFi" data-i="69"><div class="lnk"><span class="l1"><b class="nm">폰즈</b><em class="sym">PONS</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-PONSKRW/" aria-label="폰즈 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ZETA" data-sec="L2/인프라" data-i="70"><div class="lnk"><span class="l1"><b class="nm">제타체인</b><em class="sym">ZETA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ZETAKRW/" aria-label="제타체인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="LSK" data-sec="L2/인프라" data-i="71"><div class="lnk"><span class="l1"><b class="nm">리스크</b><em class="sym">LSK</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-LSKKRW/" aria-label="리스크 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="SHIB" data-sec="밈/커뮤니티" data-i="72"><div class="lnk"><span class="l1"><b class="nm">시바이누</b><em class="sym">SHIB</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-SHIBKRW/" aria-label="시바이누 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="AVAX" data-sec="메이저(L1)" data-pick="1" data-i="73"><div class="lnk"><span class="l1"><b class="nm">아발란체</b><em class="sym">AVAX</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-AVAXKRW/" aria-label="아발란체 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="SC" data-sec="L2/인프라" data-i="74"><div class="lnk"><span class="l1"><b class="nm">시아코인</b><em class="sym">SC</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-SCKRW/" aria-label="시아코인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="FCT2" data-sec="L2/인프라" data-i="75"><div class="lnk"><span class="l1"><b class="nm">피르마체인</b><em class="sym">FCT2</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-FCT2KRW/" aria-label="피르마체인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="PROS" data-sec="메이저(L1)" data-i="76"><div class="lnk"><span class="l1"><b class="nm">파로스</b><em class="sym">PROS</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-PROSKRW/" aria-label="파로스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="BCH" data-sec="메이저(L1)" data-i="77"><div class="lnk"><span class="l1"><b class="nm">비트코인캐시</b><em class="sym">BCH</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-BCHKRW/" aria-label="비트코인캐시 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="MVL" data-sec="김치/결제" data-i="78"><div class="lnk"><span class="l1"><b class="nm">엠블</b><em class="sym">MVL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-MVLKRW/" aria-label="엠블 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="KAIA" data-sec="김치/결제" data-i="79"><div class="lnk"><span class="l1"><b class="nm">카이아</b><em class="sym">KAIA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-KAIAKRW/" aria-label="카이아 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="PENGU" data-sec="밈/커뮤니티" data-i="80"><div class="lnk"><span class="l1"><b class="nm">펏지펭귄</b><em class="sym">PENGU</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-PENGUKRW/" aria-label="펏지펭귄 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ERA" data-sec="L2/인프라" data-i="81"><div class="lnk"><span class="l1"><b class="nm">칼데라</b><em class="sym">ERA</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ERAKRW/" aria-label="칼데라 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="VVV" data-sec="AI/데이터" data-i="82"><div class="lnk"><span class="l1"><b class="nm">베니스토큰</b><em class="sym">VVV</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-VVVKRW/" aria-label="베니스토큰 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="JTO" data-sec="DeFi" data-i="83"><div class="lnk"><span class="l1"><b class="nm">지토</b><em class="sym">JTO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-JTOKRW/" aria-label="지토 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="UP2" data-sec="DeFi" data-i="84"><div class="lnk"><span class="l1"><b class="nm">슈퍼폼</b><em class="sym">UP2</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-UP2KRW/" aria-label="슈퍼폼 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ZRO" data-sec="L2/인프라" data-i="85"><div class="lnk"><span class="l1"><b class="nm">레이어제로</b><em class="sym">ZRO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ZROKRW/" aria-label="레이어제로 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="MEME2" data-sec="밈/커뮤니티" data-i="86"><div class="lnk"><span class="l1"><b class="nm">밈코인</b><em class="sym">MEME2</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-MEME2KRW/" aria-label="밈코인 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="DRV" data-sec="DeFi" data-i="87"><div class="lnk"><span class="l1"><b class="nm">디라이브</b><em class="sym">DRV</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-DRVKRW/" aria-label="디라이브 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="IN" data-sec="DeFi" data-i="88"><div class="lnk"><span class="l1"><b class="nm">인피닛</b><em class="sym">IN</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-INKRW/" aria-label="인피닛 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="CASHCAT" data-sec="밈/커뮤니티" data-i="89"><div class="lnk"><span class="l1"><b class="nm">캐시캣</b><em class="sym">CASHCAT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-CASHCATKRW/" aria-label="캐시캣 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="AHT" data-sec="김치/결제" data-i="90"><div class="lnk"><span class="l1"><b class="nm">아하토큰</b><em class="sym">AHT</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-AHTKRW/" aria-label="아하토큰 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="ENS" data-sec="L2/인프라" data-i="91"><div class="lnk"><span class="l1"><b class="nm">이더리움네임서비스</b><em class="sym">ENS</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-ENSKRW/" aria-label="이더리움네임서비스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="EUL" data-sec="DeFi" data-i="92"><div class="lnk"><span class="l1"><b class="nm">오일러</b><em class="sym">EUL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-EULKRW/" aria-label="오일러 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="AXIS" data-sec="AI/데이터" data-i="93"><div class="lnk"><span class="l1"><b class="nm">액시스로보틱스</b><em class="sym">AXIS</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-AXISKRW/" aria-label="액시스로보틱스 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="FLOCK" data-sec="AI/데이터" data-i="94"><div class="lnk"><span class="l1"><b class="nm">플록</b><em class="sym">FLOCK</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-FLOCKKRW/" aria-label="플록 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="POL" data-sec="L2/인프라" data-i="95"><div class="lnk"><span class="l1"><b class="nm">폴리곤</b><em class="sym">POL</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-POLKRW/" aria-label="폴리곤 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="TAO" data-sec="AI/데이터" data-pick="1" data-i="101"><div class="lnk"><span class="l1"><b class="nm">비트텐서</b><em class="sym">TAO</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-TAOKRW/" aria-label="비트텐서 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div>
+<div class="row" data-k="RENDER" data-sec="AI/데이터" data-pick="1" data-i="192"><div class="lnk"><span class="l1"><b class="nm">렌더토큰</b><em class="sym">RENDER</em><span class="px">&ndash;</span><span class="chg">&ndash;</span></span><span class="l2"><span class="cap">&ndash;</span><span class="turn">&ndash;</span><span class="tch">&ndash;</span><span class="rsi">&ndash;</span><span class="kimp">&ndash;</span><span class="bar"><i></i></span></span></div><span class="acts"><a class="ch" href="https://kr.tradingview.com/symbols/UPBIT-RENDERKRW/" aria-label="렌더토큰 업비트 원화 차트">↗</a><button class="nb" type="button" aria-label="뉴스">🔥</button><button class="st" type="button" aria-label="관심종목">☆</button></span></div></div>
+
+  <button class="more hide" type="button" id="moreBtn">더 보기</button>
+
+  <div id="heatWrap" class="hide">
+    <div class="heatbox">
+      <div class="heat" id="heat"></div>
+    </div>
+    <div class="heatlegend">
+      <span>-8%</span><i style="background:var(--h-d3)"></i><i style="background:var(--h-d2)"></i>
+      <i style="background:var(--h-d1)"></i><i style="background:var(--h-0)"></i>
+      <i style="background:var(--h-u1)"></i><i style="background:var(--h-u2)"></i>
+      <i style="background:var(--h-u3)"></i><span>+8%</span>
+      <span style="margin-left:auto">크기 = 시총(없으면 거래대금)</span>
+    </div>
+  </div>
+
+  <div id="watchEmpty" class="empty hide">아직 담은 종목이 없어요.<br>보드에서 <b>☆</b>를 눌러 담아 보세요.</div>
+
+  <div id="view-log" class="hide">
+    <div class="form">
+      <div class="fgrid">
+        <div>
+          <label for="lDate">날짜</label>
+          <input id="lDate" type="date">
+        </div>
+        <div>
+          <label for="lSide">구분</label>
+          <select id="lSide">
+            <option value="매수">매수</option>
+            <option value="매도">매도</option>
+            <option value="적립">적립</option>
+          </select>
+        </div>
+        <div class="full">
+          <label for="lCoin">코인</label>
+          <input id="lCoin" list="coinList" placeholder="예: BTC 또는 비트코인" autocomplete="off">
+          <datalist id="coinList"></datalist>
+        </div>
+        <div>
+          <label for="lPx">가격(원)</label>
+          <input id="lPx" type="text" inputmode="decimal" placeholder="61884000">
+        </div>
+        <div>
+          <label for="lQty">수량</label>
+          <input id="lQty" type="text" inputmode="decimal" placeholder="0.05">
+        </div>
+        <div class="full">
+          <label for="lMemo">메모</label>
+          <input id="lMemo" type="text" placeholder="분할 매수, 손절선 등">
+        </div>
+      </div>
+      <div class="calc" id="lCalc">금액 –</div>
+      <button class="btn" id="addLogBtn" type="button">일지에 기록</button>
+    </div>
+    <div class="lsum" id="logMeta"></div>
+    <div id="logList"></div>
+  </div>
+
+  <div class="foot" id="foot">
+    <b>업비트 전체</b> — 업비트 원화 마켓에 상장된 모든 종목을 24시간 거래대금 순으로 보여 줘요. 시세·거래대금은 업비트, 테크니컬즈는 트레이딩뷰(UPBIT 원화 스캐너), 시총·순위는 코인게코·코인파프리카, 김프는 업비트 원화가 ÷ (바이낸스 USDT가 × 환율) 로 계산해요. 행을 누르면 상세가 열립니다. 거래대금 상위 97종목은 <b>↗</b> 가 업비트 원화 차트로 바로 이어지고, <b>나머지 종목은 ↗ 를 누르면 티커(UPBIT:심볼KRW)가 복사되면서 시트가 열려요</b> — 클립보드에 담긴 티커를 트레이딩뷰 검색창에 붙여넣으면 그 코인 차트가 떠요. 미니앱 한 페이지에서 열 수 있는 주소가 100개까지라 97종목만 바로 링크를 걸고 나머지는 티커 복사 한 주소를 함께 씁니다. <b>🔥 뉴스</b>·<b>☆ 관심</b>·상세는 모든 종목이 돼요. 검색창에 종목명이나 심볼을 넣으면 전체 종목에서 바로 찾고, <b>더 보기</b>로 100종목씩 내려갑니다. <b>🟩 히트맵</b>은 성격별 모자이크로 보여 주고, 타일 크기는 시가총액(없으면 거래대금), 색은 등락률(빨강 상승·파랑 하락)입니다. 투자 권유가 아니라 기록용 화면이에요.
+  </div>
+</div>
+
+<!-- ── 코인 상세 시트 ── -->
+<div class="sheet-wrap hide" id="dSheet">
+  <div class="sheet-bg" data-d-close="1"></div>
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-top">
+      <div class="sheet-who">
+        <span class="kicker" id="dKicker">KRW · 업비트</span>
+        <h2 id="dName">코인</h2>
+        <span class="sheet-sub" id="dSub">–</span>
+      </div>
+      <button class="sheet-x" id="dClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body" id="dBody"></div>
+    <div class="sheet-foot">
+      <div class="shlinks" id="shLinks">
+        <button class="shl" id="dTv" type="button">트레이딩뷰 티커 복사 · 열기 ↗</button>
+      </div>
+      <div class="sact">
+        <button type="button" id="dNews">🔥 뉴스</button>
+        <button type="button" id="dStar">☆ 관심 담기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ── -->
+<div class="sheet-wrap hide" id="tvSheet">
+  <div class="sheet-bg" data-t-close="1"></div>
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-top">
+      <div class="sheet-who">
+        <span class="kicker">🔵 업비트 원화 · TradingView</span>
+        <h2 id="tName">코인</h2>
+        <span class="sheet-sub" id="tSub">–</span>
+      </div>
+      <button class="sheet-x" id="tClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="tvtick mono" id="tTick">UPBIT:–</div>
+      <div class="tvstat" id="tStat">티커를 복사하는 중…</div>
+      <ol class="tvhow">
+        <li><b>트레이딩뷰 열기</b>를 눌러 차트 화면을 열고,</li>
+        <li>검색창(🔍)에 붙여넣으면 <b>이 코인 차트</b>가 바로 떠요.</li>
+        <li>붙여넣을 게 없으면 위 티커를 <b>길게 눌러 복사</b>하세요.</li>
+      </ol>
+      <p class="tvwho">차트·테크니컬즈는 트레이딩뷰 UPBIT 원화 마켓 기준이에요.</p>
+    </div>
+    <div class="sheet-foot">
+      <div class="shlinks">
+        <button class="shl alt" id="tCopy" type="button">티커 복사</button>
+        <a class="shl tv-open" href="https://kr.tradingview.com/chart/">트레이딩뷰 열기 ↗</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 뉴스 시트 ── -->
+<div class="sheet-wrap hide" id="nSheet">
+  <div class="sheet-bg" data-n-close="1"></div>
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-top">
+      <div class="sheet-who">
+        <span class="kicker">🔥 Hot News</span>
+        <h2 id="nName">뉴스</h2>
+        <span class="sheet-sub" id="nSub">–</span>
+      </div>
+      <button class="sheet-x" id="nClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body" id="nBody"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(s){ return document.querySelector(s); };
+var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+/* 트뷰 Recommend.All(-1~1) 등급 — 0 강력매도 … 4 강력매수 */
+var TGRADE = [{t:'강력매도',c:'ss'},{t:'매도',c:'s'},{t:'보합',c:'n'},{t:'매수',c:'b'},{t:'강력매수',c:'sb'}];
+var SECTORS = ['메이저(L1)','L2/인프라','AI/데이터','DeFi','스테이블','게임/NFT','밈/커뮤니티','김치/결제','기타'];
+
+var Q = {};              // key → quote
+var CAP = {};            // key → static meta from load (name/sector/pick/why)
+var WHY = {};            // key → 추천 이유
+var ROW = {};            // key → row element
+var SEARCH = '';
+var LIMIT = 100, PAGE = 100;
+var ORDER_SIG = '';
+var FX = null, AT = null, SUM = {};
+var VIEW = 'board';
+var SEC = [];         // 선택된 성격 (빈 배열 = 전체, 'pick' 포함 가능 · 그룹 내 OR)
+var CHG = [];         // 등락 필터 (up/down/surge/drop · 그룹 내 OR)
+var TECH = [];        // 테크니컬 신호 필터 (buy/neutral/sell · 그룹 내 OR)
+var TURN = [];        // 거래대금 필터
+var MCAP = [];        // 시총 순위 필터
+var CHG_DEFS = [['up','📈 상승(>0%)'],['down','📉 하락(<0%)'],['surge','🔥 급등(+5%↑)'],['drop','💧 낙폭(-3%↓)']];
+var TECH_DEFS = [['buy','🟢 매수(BUY/STRONG_BUY)'],['neutral','⚪ 중립(NEUTRAL)'],['sell','🔴 매도(SELL/STRONG_SELL)']];
+var TURN_DEFS = [['t10','💰 10억↑'],['t100','💰 100억↑'],['t1000','💰 1,000억↑']];
+var MCAP_DEFS = [['top30','🪙 TOP30'],['mid','🪙 31~100위'],['alt','🪙 101위~']];
+var SORT = 'rate', DIR = -1, WSORT = 'rate';
+var SORTS = [{k:'rate', d:-1}];
+var MODE = 'list';
+var busy = false, BEAT_OK = null, lastBeat = 0;
+var OPEN_K = null;       // 상세 시트에 열어 둔 코인
+var NEWS_K = null;
+
+/* ── 저장값 ── */
+function todayStr(){
+  var d = new Date(), p = function(n){ return (n<10?'0':'')+n; };
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+function listByPrefix(prefix){
+  var out = [];
+  for (var i = 0; i < localStorage.length; i++){
+    var k = localStorage.key(i);
+    if (k && k.indexOf(prefix) === 0){
+      try { var o = JSON.parse(localStorage.getItem(k)); if (o) out.push(o); } catch(e){}
+    }
+  }
+  return out;
+}
+function watches(){ return listByPrefix('ub_watch_'); }
+function logs(){ return listByPrefix('ub_log_'); }
+function watchKey(k){ return 'ub_watch_' + k; }
+function isWatched(k){ return !!localStorage.getItem(watchKey(k)); }
+function toggleWatch(k){
+  try {
+    if (isWatched(k)) localStorage.removeItem(watchKey(k));
+    else localStorage.setItem(watchKey(k), JSON.stringify({k:k, at: new Date().toISOString()}));
+  } catch(e){}
+}
+
+/* ── 숫자 표기 ── */
+function nf(v, dec){
+  if (v == null || isNaN(v)) return '–';
+  var neg = v < 0, s = Math.abs(v).toFixed(dec == null ? 0 : dec), parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg?'-':'') + parts.join('.');
+}
+function trimNum(v, dec){
+  var s = Math.abs(v).toFixed(dec);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/,'').replace(/\.$/,'');
+  return (v<0?'-':'') + s;
+}
+function priceDec(v){
+  var a = Math.abs(v);
+  if (a >= 1000) return 0;
+  if (a >= 10) return 0;
+  if (a >= 1) return 2;
+  if (a >= 0.1) return 3;
+  if (a >= 0.01) return 4;
+  if (a >= 0.001) return 5;
+  if (a >= 0.0001) return 6;
+  return 8;
+}
+function fmtPrice(v){
+  if (v == null || isNaN(v)) return '–';
+  if (Math.abs(v) >= 1) return nf(v, 0) + '원';
+  return trimNum(v, priceDec(v)) + '원';
+}
+function fmtTurn(t){
+  if (t == null || isNaN(t)) return '–';
+  if (t >= 1e12) return trimNum(t/1e12, 2) + '조';
+  if (t >= 1e8)  return trimNum(t/1e8, 0) + '억';
+  if (t >= 1e4)  return trimNum(t/1e4, 0) + '만';
+  return nf(t, 0) + '원';
+}
+function fmtCapKRW(usd){
+  if (usd == null || !FX) return null;
+  var w = usd * FX;
+  if (w >= 1e12) return trimNum(w/1e12, w >= 1e13 ? 0 : 1) + '조';
+  if (w >= 1e8)  return nf(w/1e8, 0) + '억';
+  return nf(w/1e4, 0) + '만';
+}
+function fmtUsd(v){
+  if (v == null || isNaN(v)) return '–';
+  if (v >= 1e12) return '$' + trimNum(v/1e12, 2) + 'T';
+  if (v >= 1e9)  return '$' + trimNum(v/1e9, 1) + 'B';
+  if (v >= 1e6)  return '$' + trimNum(v/1e6, 1) + 'M';
+  return '$' + nf(v, 0);
+}
+function hhmm(iso){
+  if (!iso) return '--:--';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '--:--';
+  var p = function(n){ return (n<10?'0':'')+n; };
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function chgCls(p){ return p == null || isNaN(p) ? 'flat' : (p > 0 ? 'up' : (p < 0 ? 'down' : 'flat')); }
+function chgText(p){
+  if (p == null || isNaN(p)) return '–';
+  var a = p > 0 ? '▲' : (p < 0 ? '▼' : '·');
+  return a + Math.abs(p).toFixed(2) + '%';
+}
+function chgPlain(p){
+  if (p == null || isNaN(p)) return '–';
+  return (p > 0 ? '+' : '') + p.toFixed(2) + '%';
+}
+
+/* ── 데이터 ── */
+function unpack(a){
+  /* 서버가 배열로 보낸 시세 한 줄 → 화면이 쓰는 객체 (배열은 64KB 제한을 지키려고 짧게 보낸다) */
+  if (!a || a[0] == null) return null;
+  return {price: a[0], chg: a[1], high: a[2], low: a[3], vol: a[4], turn: a[5],
+          mcap: a[6], crank: a[7], t: {a: a[8], r: a[9], k: a[10]},
+          kimp: a[11], ksrc: (a[12] === 0 ? 'binance' : (a[12] === 1 ? 'global' : null)),
+          stale: !!a[13]};
+}
+function buildRow(it, rank){
+  var k = it[0], name = it[1], sec = SECTORS[it[2]] || '', pick = !!it[3];
+  var el = document.createElement('div');
+  el.className = 'row' + (pick ? ' pk' : '');
+  el.setAttribute('data-k', k);
+  el.setAttribute('data-sec', sec);
+  if (pick) el.setAttribute('data-pick', '1');
+  el.setAttribute('data-i', rank);
+  var lnk = document.createElement('div'); lnk.className = 'lnk';
+  var l1 = document.createElement('span'); l1.className = 'l1';
+  var nm = document.createElement('b'); nm.className = 'nm'; nm.textContent = name;
+  var sym = document.createElement('em'); sym.className = 'sym'; sym.textContent = k;
+  var px = document.createElement('span'); px.className = 'px'; px.textContent = '–';
+  var chg = document.createElement('span'); chg.className = 'chg'; chg.textContent = '–';
+  l1.appendChild(nm); l1.appendChild(sym); l1.appendChild(px); l1.appendChild(chg);
+  var l2 = document.createElement('span'); l2.className = 'l2';
+  var names = ['cap', 'turn', 'tch', 'rsi', 'kimp'];
+  for (var i = 0; i < names.length; i++){
+    var sp = document.createElement('span'); sp.className = names[i]; sp.textContent = '–';
+    l2.appendChild(sp);
+  }
+  var bar = document.createElement('span'); bar.className = 'bar';
+  bar.appendChild(document.createElement('i'));
+  l2.appendChild(bar);
+  lnk.appendChild(l1); lnk.appendChild(l2);
+  var acts = document.createElement('span'); acts.className = 'acts';
+  /* 상위 97 밖 종목 — 누르면 트뷰 티커를 복사해 주는 시트가 열린다 (정적 링크는 못 걸어도 된다) */
+  var ch = document.createElement('button');
+  ch.className = 'ch alt';
+  ch.type = 'button';
+  ch.setAttribute('aria-label', '트레이딩뷰 티커 복사');
+  ch.textContent = '↗';
+  var nb = document.createElement('button'); nb.className = 'nb'; nb.type = 'button';
+  nb.setAttribute('aria-label', '뉴스'); nb.textContent = '🔥';
+  var st = document.createElement('button'); st.className = 'st'; st.type = 'button';
+  st.setAttribute('aria-label', '관심종목'); st.textContent = '☆';
+  acts.appendChild(ch); acts.appendChild(nb); acts.appendChild(st);
+  el.appendChild(lnk); el.appendChild(acts);
+  return el;
+}
+function applyUniverse(list){
+  /* u = [[심볼, 한글명, 성격번호, 추천(0/1)], ...] — 24시간 거래대금 순 */
+  var box = $('#list');
+  for (var i = 0; i < list.length; i++){
+    var it = list[i], k = it[0], sec = SECTORS[it[2]] || '', pick = !!it[3];
+    CAP[k] = {key: k, name: it[1], sector: sec, pick: pick, why: WHY[k] || ''};
+    var r = ROW[k] || rowOf(k);
+    if (!r){
+      r = buildRow(it, i);
+      ROW[k] = r;
+      box.appendChild(r);
+    } else {
+      ROW[k] = r;
+      r.setAttribute('data-i', i);
+      r.setAttribute('data-sec', sec);
+      if (pick) r.setAttribute('data-pick', '1'); else r.removeAttribute('data-pick');
+      r.classList.toggle('pk', pick);
+      var nm = r.querySelector('.nm');
+      if (nm && nm.textContent !== it[1]) nm.textContent = it[1];
+    }
+  }
+}
+function ingest(d){
+  if (!d) return;
+  if (d.sectors && d.sectors.length) SECTORS = d.sectors;
+  if (d.why) for (var wk in d.why){ if (Object.prototype.hasOwnProperty.call(d.why, wk)) WHY[wk] = d.why[wk]; }
+  if (d.quotes && !d.q){
+    for (var ok in d.quotes){ if (Object.prototype.hasOwnProperty.call(d.quotes, ok) && d.quotes[ok]) Q[ok] = d.quotes[ok]; }
+  }
+  if (d.universe && !d.u){
+    /* 예전 저장 스냅샷(오브젝트 모양)도 받아 준다 */
+    var legacy = [];
+    for (var ui = 0; ui < d.universe.length; ui++){
+      var e = d.universe[ui];
+      var si = SECTORS.indexOf(e.sector); if (si < 0) si = SECTORS.length - 1;
+      legacy.push([e.key, e.name, si, e.pick ? 1 : 0]);
+      if (e.why) WHY[e.key] = e.why;
+    }
+    if (legacy.length) applyUniverse(legacy);
+  }
+  if (d.q) for (var k in d.q){
+    if (!Object.prototype.hasOwnProperty.call(d.q, k)) continue;
+    var q = unpack(d.q[k]);
+    if (q) Q[k] = q;
+  }
+  if (d.u && d.u.length) applyUniverse(d.u);
+  if (d.fx && d.fx.USDKRW) FX = d.fx.USDKRW;
+  else if (d.usdkrw) FX = d.usdkrw;
+  if (d.summary) SUM = d.summary;
+  if (d.at) AT = d.at;
+}
+(function seed(){ try { ingest(window.initialData); } catch(e){} })();
+
+function rows(){ return $$('#list .row'); }
+function rowOf(k){ return $('#list .row[data-k="' + k.replace(/"/g,'\\"') + '"]'); }
+function meta(k){
+  var c = CAP[k];
+  var r = rowOf(k);
+  var nm = r ? r.querySelector('.nm') : null;
+  return {
+    k: k,
+    name: c ? c.name : (nm ? nm.textContent.trim() : k),
+    sector: c ? (c.sector || '') : (r ? (r.getAttribute('data-sec') || '') : ''),
+    pick: c ? !!c.pick : (r ? r.getAttribute('data-pick') === '1' : false),
+    sym: k
+  };
+}
+
+/* ── 필터·정렬 ── */
+function passChgQ(k){
+  if (!CHG.length) return true;
+  var q = Q[k];
+  if (!q || q.chg == null) return false;
+  var v = q.chg;
+  for (var i = 0; i < CHG.length; i++){
+    var c = CHG[i];
+    if (c === 'up' && v > 0) return true;
+    if (c === 'down' && v < 0) return true;
+    if (c === 'surge' && v >= 5) return true;
+    if (c === 'drop' && v <= -3) return true;
+  }
+  return false;
+}
+function passTechQ(k){
+  if (!TECH.length) return true;
+  var q = Q[k] || {};
+  var tk = (q.t && q.t.k != null) ? q.t.k : null;
+  if (tk == null) return false;
+  for (var i = 0; i < TECH.length; i++){
+    var c = TECH[i];
+    if (c === 'buy' && (tk === 3 || tk === 4)) return true;
+    if (c === 'neutral' && tk === 2) return true;
+    if (c === 'sell' && (tk === 0 || tk === 1)) return true;
+  }
+  return false;
+}
+function passTurnQ(k){
+  if (!TURN.length) return true;
+  var q = Q[k];
+  if (!q || q.turn == null) return false;
+  var t = Number(q.turn);
+  for (var i = 0; i < TURN.length; i++){
+    var c = TURN[i];
+    if (c === 't10' && t >= 1e9) return true;
+    if (c === 't100' && t >= 1e10) return true;
+    if (c === 't1000' && t >= 1e11) return true;
+  }
+  return false;
+}
+function passMcapQ(k){
+  if (!MCAP.length) return true;
+  var q = Q[k] || {};
+  var rk = q.rank ? Number(q.rank) : 0;
+  for (var i = 0; i < MCAP.length; i++){
+    var c = MCAP[i];
+    if (c === 'top30' && rk >= 1 && rk <= 30) return true;
+    if (c === 'mid' && rk >= 31 && rk <= 100) return true;
+    if (c === 'alt' && (!rk || rk > 100)) return true;
+  }
+  return false;
+}
+function condLabel(){
+  var bits = [], i;
+  for (i = 0; i < CHG.length; i++){
+    for (var a = 0; a < CHG_DEFS.length; a++){ if (CHG_DEFS[a][0] === CHG[i]){ bits.push(CHG_DEFS[a][1]); break; } }
+  }
+  for (i = 0; i < TECH.length; i++){
+    for (var b = 0; b < TECH_DEFS.length; b++){ if (TECH_DEFS[b][0] === TECH[i]){ bits.push(TECH_DEFS[b][1].split('(')[0]); break; } }
+  }
+  for (i = 0; i < TURN.length; i++){
+    for (var d = 0; d < TURN_DEFS.length; d++){ if (TURN_DEFS[d][0] === TURN[i]){ bits.push(TURN_DEFS[d][1]); break; } }
+  }
+  for (i = 0; i < MCAP.length; i++){
+    for (var e = 0; e < MCAP_DEFS.length; e++){ if (MCAP_DEFS[e][0] === MCAP[i]){ bits.push(MCAP_DEFS[e][1]); break; } }
+  }
+  return bits.join(' · ');
+}
+function matches(k){
+  if (!rowOf(k)) return false;
+  var c = CAP[k] || {};
+  if (VIEW === 'watch'){ if (!isWatched(k)) return false; }
+  else {
+    if (SEC.length){
+      var okSec = false;
+      for (var si = 0; si < SEC.length; si++){
+        var sv = SEC[si];
+        if (sv === 'pick'){ if (c.pick){ okSec = true; break; } }
+        else if ((c.sector || '') === sv){ okSec = true; break; }
+      }
+      if (!okSec) return false;
+    }
+    if (!passChgQ(k) || !passTechQ(k) || !passTurnQ(k) || !passMcapQ(k)) return false;
+  }
+  if (SEARCH){
+    var needle = SEARCH.replace(/\s+/g, '').toUpperCase();
+    var nm = String(c.name || '').replace(/\s+/g, '').toUpperCase();
+    if (nm.indexOf(needle) < 0 && String(k).toUpperCase().indexOf(needle) < 0) return false;
+  }
+  return true;
+}
+function sortVal(k, sort){
+  var q = Q[k] || {};
+  if (q.price == null) return null;
+  if (sort === 'rate') return q.chg;
+  if (sort === 'turn') return q.turn;
+  if (sort === 'mcap') return q.mcap;
+  if (sort === 'kimp') return q.kimp;
+  if (sort === 'tech') return (q.t && q.t.a != null) ? q.t.a : null;
+  return q.price;
+}
+function order(){
+  var list = $('#list');
+  var arr = rows();
+  if (VIEW === 'watch' || SORTS.length <= 1){
+    var s = (VIEW === 'watch') ? WSORT : (SORTS[0] ? SORTS[0].k : SORT);
+    var dir = (VIEW === 'watch') ? -1 : (SORTS[0] ? SORTS[0].d : DIR);
+    arr.sort(function(a,b){
+      var ka = a.getAttribute('data-k'), kb = b.getAttribute('data-k');
+      var va = sortVal(ka, s), vb = sortVal(kb, s);
+      if (va == null && vb == null) return (+a.getAttribute('data-i')) - (+b.getAttribute('data-i'));
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (va === vb) return (+a.getAttribute('data-i')) - (+b.getAttribute('data-i'));
+      return (va - vb) * dir;
+    });
+  } else {
+    var n = arr.length;
+    var scores = {};
+    for (var ii = 0; ii < n; ii++) scores[arr[ii].getAttribute('data-k')] = 0;
+    for (var si = 0; si < SORTS.length; si++){
+      var sk = SORTS[si].k, sd = SORTS[si].d;
+      var w = 1.0 / (1 + si * 0.35);
+      var tmp = arr.slice();
+      tmp.sort(function(a, b){
+        var va = sortVal(a.getAttribute('data-k'), sk), vb = sortVal(b.getAttribute('data-k'), sk);
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return (va - vb) * sd;
+      });
+      var ri = 0;
+      while (ri < n){
+        var rj = ri + 1;
+        var vri = sortVal(tmp[ri].getAttribute('data-k'), sk);
+        if (vri == null){
+          for (var rk = ri; rk < n; rk++) scores[tmp[rk].getAttribute('data-k')] += w * n;
+          break;
+        }
+        while (rj < n && sortVal(tmp[rj].getAttribute('data-k'), sk) === vri) rj++;
+        var avgRank = (ri + rj - 1) / 2;
+        for (var rk = ri; rk < rj; rk++) scores[tmp[rk].getAttribute('data-k')] += w * avgRank;
+        ri = rj;
+      }
+    }
+    arr.sort(function(a, b){
+      var ka = a.getAttribute('data-k'), kb = b.getAttribute('data-k');
+      var sa = scores[ka], sb = scores[kb];
+      if (sa === sb) return (+a.getAttribute('data-i')) - (+b.getAttribute('data-i'));
+      return sa - sb;
+    });
+  }
+  var sig = '';
+  for (var j = 0; j < arr.length; j++) sig += arr[j].getAttribute('data-k') + ',';
+  if (sig === ORDER_SIG) return;
+  ORDER_SIG = sig;
+  for (var i = 0; i < arr.length; i++) list.appendChild(arr[i]);
+}
+function applyFilter(){
+  var arr = rows(), shown = 0, matched = 0;
+  var paged = (MODE !== 'heat');
+  for (var i = 0; i < arr.length; i++){
+    var ok = matches(arr[i].getAttribute('data-k'));
+    if (ok) matched++;
+    var vis = ok && (!paged || matched <= LIMIT);
+    arr[i].classList.toggle('hide', !vis);
+    if (vis) shown++;
+  }
+  return {shown: shown, matched: matched};
+}
+
+/* ── 행 렌더 ── */
+function paintRow(r){
+  var k = r.getAttribute('data-k');
+  var q = Q[k] || {};
+  var px = r.querySelector('.px'), chg = r.querySelector('.chg');
+  var cap = r.querySelector('.cap'), turn = r.querySelector('.turn');
+  var tch = r.querySelector('.tch'), rsi = r.querySelector('.rsi'), kimp = r.querySelector('.kimp');
+  var bar = r.querySelector('.bar i');
+  var st = r.querySelector('.st');
+
+  if (q.price == null){
+    r.classList.add('nodata');
+    px.textContent = '–'; chg.textContent = '–'; chg.className = 'chg';
+    cap.textContent = '시총 –'; turn.textContent = '–';
+    tch.className = 'tch n'; tch.textContent = '–';
+    rsi.textContent = ''; kimp.textContent = ''; kimp.className = 'kimp';
+    bar.style.width = '0%'; bar.className = '';
+  } else {
+    r.classList.remove('nodata');
+    px.textContent = fmtPrice(q.price);
+    var c = chgCls(q.chg);
+    chg.className = 'chg ' + c;
+    chg.textContent = chgText(q.chg);
+    cap.textContent = q.crank ? ('시총#' + q.crank) : (q.mcap ? '시총' : '시총 –');
+    turn.textContent = fmtTurn(q.turn) + (q.stale ? '·저장' : '');
+    var t = q.t;
+    if (t && t.k != null){
+      var g = TGRADE[t.k] || TGRADE[2];
+      tch.className = 'tch ' + g.c;
+      tch.textContent = g.t;
+    } else {
+      tch.className = 'tch n'; tch.textContent = '–';
+    }
+    rsi.textContent = (t && t.r != null) ? ('RSI ' + t.r.toFixed(0)) : '';
+    rsi.className = 'rsi' + (t && t.r != null ? (t.r >= 70 ? ' hot' : (t.r <= 30 ? ' cold' : '')) : '');
+    if (q.kimp != null){
+      kimp.textContent = (q.kimp < -0.005 ? '역프 ' : '김프 ') + (q.kimp > 0 ? '+' : '') + q.kimp.toFixed(1) + '%';
+      kimp.className = 'kimp ' + (q.kimp > 0.01 ? 'pos' : (q.kimp < -0.01 ? 'neg' : ''));
+      kimp.title = q.ksrc === 'binance' ? '바이낸스 USDT 대비' : '글로벌 달러가 대비';
+    } else {
+      kimp.textContent = ''; kimp.className = 'kimp';
+    }
+    if (q.high != null && q.low != null && q.high > q.low){
+      var pos = Math.max(0, Math.min(100, (q.price - q.low) / (q.high - q.low) * 100));
+      bar.className = c; bar.style.width = pos.toFixed(0) + '%';
+    } else { bar.className = ''; bar.style.width = '0%'; }
+  }
+  if (st){
+    var on = isWatched(k);
+    st.className = 'st' + (on ? ' on' : '');
+    st.textContent = on ? '★' : '☆';
+  }
+}
+
+/* ── 상단 요약 ── */
+function paintHero(){
+  var s = SUM || {};
+  var v = $('#ubVal');
+  if (s.avg != null){
+    v.textContent = (s.avg > 0 ? '+' : '') + s.avg.toFixed(2) + '%';
+    v.className = 'val ' + chgCls(s.avg);
+  } else { v.textContent = '–'; v.className = 'val'; }
+  var tot = (s.up != null && s.down != null) ? ((s.up || 0) + (s.flat || 0) + (s.down || 0)) : 0;
+  var fmtCnt = function(n){ return (n != null && tot > 0) ? (n + '(' + Math.round(n * 100 / tot) + '%)') : '–'; };
+  $('#sUp').textContent = fmtCnt(s.up);
+  $('#sFlat').textContent = fmtCnt(s.flat);
+  $('#sDown').textContent = fmtCnt(s.down);
+  if (tot > 0){
+    $('#sUp').nextElementSibling.textContent = '상승 / ' + tot;
+    $('#sFlat').nextElementSibling.textContent = '보합 / ' + tot;
+    $('#sDown').nextElementSibling.textContent = '하락 / ' + tot;
+  }
+  $('#sKimp').textContent = s.kimp != null ? ((s.kimp > 0 ? '+' : '') + s.kimp.toFixed(2) + '%') : '–';
+  $('#sFx').textContent = FX ? nf(FX, 0) + '원' : '–';
+  $('#clock').textContent = hhmm(AT);
+
+  var movers = [];
+  for (var k in Q){
+    var q = Q[k];
+    if (!q || q.price == null || q.chg == null) continue;
+    movers.push({k: k, chg: q.chg, name: (CAP[k] && CAP[k].name) || meta(k).name});
+  }
+  movers.sort(function(a,b){ return b.chg - a.chg; });
+  var pick = movers.slice(0, 10).concat(movers.slice(-4));
+  var tape = $('#tape');
+  var sig = pick.map(function(m){ return m.k + ':' + m.chg.toFixed(2); }).join('|');
+  if (tape.getAttribute('data-sig') === sig) return;
+  tape.setAttribute('data-sig', sig);
+  tape.textContent = '';
+  var frag = document.createDocumentFragment();
+  var build = function(){
+    var f = document.createDocumentFragment();
+    for (var i = 0; i < pick.length; i++){
+      var sp = document.createElement('span');
+      var b = document.createElement('b');
+      b.textContent = pick[i].name;
+      var c = document.createElement('span');
+      c.className = pick[i].chg > 0 ? 'u' : 'd';
+      c.textContent = ' ' + chgPlain(pick[i].chg);
+      sp.appendChild(b); sp.appendChild(c);
+      f.appendChild(sp);
+    }
+    return f;
+  };
+  if (pick.length){ frag.appendChild(build()); frag.appendChild(build()); }
+  tape.appendChild(frag);
+}
+
+function paintMeta(res){
+  var m = $('#meta');
+  var total = 0, stales = 0;
+  for (var k in Q){ if (Q[k] && Q[k].price != null){ total++; if (Q[k].stale) stales++; } }
+  var all = rows().length;
+  var txt;
+  if (VIEW === 'watch') txt = '관심 ' + res.matched + '종목 · ' + (AT ? hhmm(AT) + ' 기준' : '시세 대기');
+  else if (!total) txt = (BEAT_OK === false) ? '시세를 불러오지 못했어요 · ⟳ 다시 시도' : '시세를 불러오는 중…';
+  else {
+    var head;
+    if (SEARCH) head = '검색 ' + res.matched + '종목';
+    else if (SEC.length === 1 && SEC[0] === 'pick') head = '⭐ 추천 ' + res.matched + '종목';
+    else if (SEC.length) head = SEC.map(function(s){ return s === 'pick' ? '⭐ 추천' : s; }).join('+') + ' ' + res.matched + '종목';
+    else head = '업비트 전체 ' + all + '종목';
+    var cnd = condLabel();
+    if (cnd) head += ' · ' + cnd;
+    txt = head + ' · ' + res.shown + '종목 표시 · ' + hhmm(AT) + ' 기준';
+  }
+  if (stales) txt += ' · 저장값 ' + stales;
+  m.textContent = '';
+  var a = document.createElement('span'); a.textContent = txt;
+  var b = document.createElement('span');
+  b.textContent = VIEW === 'watch' ? '☆ 누르면 빼기' : '↗ 트뷰 · 🔥 뉴스 · ☆ 관심';
+  m.appendChild(a); m.appendChild(b);
+}
+
+function paintMore(res){
+  var more = $('#moreBtn');
+  if (!more) return;
+  var paged = (MODE !== 'heat' && (VIEW === 'board' || VIEW === 'watch'));
+  var rest = res.matched - res.shown;
+  more.classList.toggle('hide', !paged || rest <= 0);
+  more.textContent = '더 보기 · ' + res.shown + ' / ' + res.matched + '종목';
+}
+
+/* ── 히트맵(트리맵) ── */
+function heatVal(k){
+  var q = Q[k] || {};
+  if (q.mcap) return q.mcap;
+  if (q.turn && FX) return q.turn / FX;
+  return null;
+}
+function heatColor(p){
+  if (p == null || isNaN(p)) return 'var(--h-0)';
+  if (p >= 8) return 'var(--h-u4)';
+  if (p >= 3) return 'var(--h-u3)';
+  if (p >= 1) return 'var(--h-u2)';
+  if (p > 0.05) return 'var(--h-u1)';
+  if (p <= -8) return 'var(--h-d4)';
+  if (p <= -3) return 'var(--h-d3)';
+  if (p <= -1) return 'var(--h-d2)';
+  if (p < -0.05) return 'var(--h-d1)';
+  return 'var(--h-0)';
+}
+function worst(row, side){
+  var sum = 0, max = 0, min = Infinity;
+  for (var i = 0; i < row.length; i++){
+    var a = row[i].a; sum += a;
+    if (a > max) max = a;
+    if (a < min) min = a;
+  }
+  if (!sum || !min) return Infinity;
+  var s2 = sum*sum, side2 = side*side;
+  return Math.max(side2*max/s2, s2/(side2*min));
+}
+function squarify(items, x, y, w, h){
+  var out = [];
+  if (!items.length || w <= 0 || h <= 0) return out;
+  var total = 0;
+  for (var q0 = 0; q0 < items.length; q0++) total += Math.max(0, items[q0].w);
+  if (!total) return out;
+  var scale = w * h / total;
+  var arr = items.map(function(it){ return {a: Math.max(0, it.w) * scale, it: it.it}; });
+  var cx = x, cy = y, cw = w, ch = h;
+  var guard = 0;
+  while (arr.length && guard++ < 400){
+    var side = Math.min(cw, ch);
+    var row = [arr[0]], i = 1;
+    while (i < arr.length){
+      var test = row.concat([arr[i]]);
+      if (worst(test, side) <= worst(row, side)){ row.push(arr[i]); i++; }
+      else break;
+    }
+    var sum = 0;
+    for (var j = 0; j < row.length; j++) sum += row[j].a;
+    if (!sum) break;
+    if (cw >= ch){
+      var rw = sum / ch, oy = cy;
+      for (var m = 0; m < row.length; m++){
+        var rh = row[m].a / rw;
+        out.push({it: row[m].it, x: cx, y: oy, w: rw, h: rh});
+        oy += rh;
+      }
+      cx += rw; cw -= rw;
+    } else {
+      var rh2 = sum / cw, ox = cx;
+      for (var n = 0; n < row.length; n++){
+        var rw2 = row[n].a / rh2;
+        out.push({it: row[n].it, x: ox, y: cy, w: rw2, h: rh2});
+        ox += rw2;
+      }
+      cy += rh2; ch -= rh2;
+    }
+    arr = arr.slice(row.length);
+    if (cw < 0.5 || ch < 0.5) break;
+  }
+  return out;
+}
+function paintHeat(){
+  var box = $('#heat');
+  box.textContent = '';
+  var keys = rows().filter(function(r){ return !r.classList.contains('hide'); })
+    .map(function(r){ return r.getAttribute('data-k'); });
+  if (!keys.length){
+    var e = document.createElement('div');
+    e.className = 'heatempty';
+    e.textContent = '이 필터에 해당하는 종목이 없어요.';
+    box.appendChild(e);
+    box.style.height = 'auto';
+    return;
+  }
+  var W = box.clientWidth || box.parentNode.clientWidth;
+  var H = Math.round(Math.min(Math.max(window.innerHeight * 0.62, 420), 760));
+  box.style.height = H + 'px';
+
+  /* 성격별 그룹 → 그룹 안에서 종목 타일 */
+  var groups = [], gidx = {};
+  for (var i = 0; i < keys.length; i++){
+    var k = keys[i], md = meta(k);
+    var sec = md.sector || '기타';
+    var val = heatVal(k);
+    if (!val || val <= 0) val = 1;
+    var wgt = Math.pow(val, 0.38);
+    if (gidx[sec] === undefined){ gidx[sec] = groups.length; groups.push({sec: sec, items: [], w: 0}); }
+    var g = groups[gidx[sec]];
+    g.items.push({k: k, w: wgt, chg: (Q[k] || {}).chg, name: md.name});
+    g.w += wgt;
+  }
+  for (var gi = 0; gi < groups.length; gi++) groups[gi].items.sort(function(a,b){ return b.w - a.w; });
+  var gLayout = squarify(groups.map(function(g){ return {w: g.w, it: g}; }), 0, 0, W, H);
+
+  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var HEAD = 13;
+  for (var q = 0; q < gLayout.length; q++){
+    var gg = gLayout[q].it, rect = gLayout[q];
+    var lab = document.createElement('div');
+    lab.className = 'glab';
+    lab.style.left = Math.round(rect.x + 2) + 'px';
+    lab.style.top = Math.round(rect.y + 1) + 'px';
+    lab.style.maxWidth = Math.max(30, rect.w - 4) + 'px';
+    lab.textContent = gg.sec;
+    box.appendChild(lab);
+
+    var ix = rect.x + 1, iy = rect.y + HEAD, iw = rect.w - 2, ih = rect.h - HEAD - 1;
+    if (iw < 8 || ih < 6) continue;
+    var tLayout = squarify(gg.items.map(function(it){ return {w: it.w, it: it}; }), ix, iy, iw, ih);
+    for (var t = 0; t < tLayout.length; t++){
+      var it = tLayout[t].it, tr = tLayout[t];
+      var tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'tile';
+      tile.setAttribute('data-tile', it.k);
+      tile.style.left = tr.x.toFixed(1) + 'px';
+      tile.style.top = tr.y.toFixed(1) + 'px';
+      tile.style.width = Math.max(2, tr.w - 1.5).toFixed(1) + 'px';
+      tile.style.height = Math.max(2, tr.h - 1.5).toFixed(1) + 'px';
+      tile.style.background = heatColor(it.chg);
+      var bw = tr.w, bh = tr.h;
+      var fs = Math.max(8, Math.min(15, Math.min(bw / 4.4, bh / 2.6)));
+      if (bh > 26 && bw > 30){
+        var s1 = document.createElement('span');
+        s1.className = 'ts';
+        s1.style.fontSize = fs.toFixed(1) + 'px';
+        s1.textContent = it.k.length > 6 ? it.k.slice(0, 6) : it.k;
+        tile.appendChild(s1);
+        var s2 = document.createElement('span');
+        s2.className = 'tc';
+        s2.style.fontSize = Math.max(7.5, fs * 0.78).toFixed(1) + 'px';
+        s2.textContent = chgPlain(it.chg);
+        tile.appendChild(s2);
+        if (bh > 52 && bw > 64){
+          var s3 = document.createElement('span');
+          s3.className = 'tn';
+          s3.style.fontSize = Math.max(8, fs * 0.8).toFixed(1) + 'px';
+          s3.textContent = it.name;
+          tile.appendChild(s3);
+        }
+      } else if (bh > 13 && bw > 20){
+        var s4 = document.createElement('span');
+        s4.className = 'ts';
+        s4.style.fontSize = Math.max(7.5, Math.min(10, bw / 4)).toFixed(1) + 'px';
+        s4.textContent = it.k.length > 5 ? it.k.slice(0, 5) : it.k;
+        tile.appendChild(s4);
+      }
+      box.appendChild(tile);
+    }
+  }
+}
+
+/* ── 관심종목 헤더 ── */
+function paintWatchHead(){
+  var ws = watches().filter(function(w){ return w && w.k; });
+  var chgs = [], up = 0, down = 0;
+  for (var i = 0; i < ws.length; i++){
+    var q = Q[ws[i].k];
+    if (!q || q.chg == null) continue;
+    chgs.push(q.chg);
+    if (q.chg > 0) up++; else if (q.chg < 0) down++;
+  }
+  $('#wCount').textContent = ws.length;
+  $('#wAvg').textContent = chgs.length ? chgPlain(chgs.reduce(function(a,b){return a+b;},0)/chgs.length) : '–';
+  $('#wMood').textContent = chgs.length ? ('▲' + up + ' ▼' + down) : '–';
+  $('#watchEmpty').classList.toggle('hide', !(VIEW === 'watch' && ws.length === 0));
+}
+
+/* ── 매매일지 ── */
+function fmtAmt(v){ return v >= 1e8 ? trimNum(v/1e8, 2) + '억원' : nf(v, 0) + '원'; }
+function paintLogs(){
+  var ls = logs().sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); });
+  var box = $('#logList');
+  box.textContent = '';
+  var buy = 0, sell = 0;
+  for (var i = 0; i < ls.length; i++){
+    var amt = (parseFloat(String(ls[i].px||'').replace(/[^0-9.]/g,'')) || 0)
+            * (parseFloat(String(ls[i].qty||'').replace(/[^0-9.]/g,'')) || 0);
+    if (ls[i].side === '매도') sell += amt; else buy += amt;
+  }
+  var metaBox = $('#logMeta');
+  metaBox.textContent = '';
+  [['기록', ls.length + '건'], ['매수', fmtAmt(buy)], ['매도', fmtAmt(sell)]].forEach(function(p){
+    var s = document.createElement('span');
+    s.textContent = p[0] + ' ';
+    var b = document.createElement('b');
+    b.textContent = p[1];
+    s.appendChild(b);
+    metaBox.appendChild(s);
+  });
+  if (!ls.length){
+    var e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = '아직 매매 일지가 없어요. 위에서 한 건 기록해 보세요.';
+    box.appendChild(e);
+    return;
+  }
+  for (var j = 0; j < ls.length; j++){
+    var l = ls[j];
+    var row = document.createElement('div');
+    row.className = 'logrow';
+    var left = document.createElement('div');
+    var l1 = document.createElement('div');
+    l1.className = 'l1';
+    l1.textContent = l.name || l.k || '-';
+    var side = document.createElement('span');
+    side.className = 'side ' + (l.side === '매도' ? 'sell' : (l.side === '적립' ? 'acc' : 'buy'));
+    side.textContent = l.side || '';
+    l1.appendChild(side);
+    var l2 = document.createElement('div');
+    l2.className = 'l2';
+    var amt2 = (parseFloat(String(l.px||'').replace(/[^0-9.]/g,'')) || 0)
+             * (parseFloat(String(l.qty||'').replace(/[^0-9.]/g,'')) || 0);
+    var bits = [l.date];
+    if (l.px) bits.push(nf(parseFloat(String(l.px).replace(/[^0-9.]/g,'')) || 0, 0) + '원');
+    if (l.qty) bits.push('× ' + l.qty);
+    if (amt2) bits.push('= ' + fmtAmt(amt2));
+    if (l.memo) bits.push(l.memo);
+    l2.textContent = bits.filter(Boolean).join(' · ');
+    left.appendChild(l1); left.appendChild(l2);
+    row.appendChild(left);
+    var rm = document.createElement('button');
+    rm.className = 'rm'; rm.type = 'button'; rm.textContent = '삭제';
+    rm.setAttribute('data-log', l.id);
+    row.appendChild(rm);
+    box.appendChild(rm ? row : row);
+  }
+}
+
+/* ── 시트 ── */
+function openSheet(id){ $(id).classList.remove('hide'); document.body.classList.add('sheet-open'); }
+function closeSheet(id){ $(id).classList.add('hide'); document.body.classList.remove('sheet-open'); }
+
+/* ── 트뷰 티커 시트 (상위 97 밖 종목까지 전 종목) ── */
+var TV_K = null;
+function tvTicker(k){ return 'UPBIT:' + k + 'KRW'; }
+function copyFallback(txt){
+  /* 복사 API 가 막힌 화면(앱 웹뷰 등)을 위한 textarea + execCommand 길 */
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    if (ta.select) ta.select();
+    if (ta.setSelectionRange) ta.setSelectionRange(0, String(txt).length);
+    var ok = document.execCommand ? document.execCommand('copy') : false;
+    if (ta.parentNode) ta.parentNode.removeChild(ta);
+    return !!ok;
+  } catch(e){ return false; }
+}
+function copyText(txt, done){
+  /* 앱 화면(웹뷰)에는 브라우저 클립보드 API 가 없다 — textarea + execCommand 로만 시도하고,
+     그래도 안 되면 티커가 그대로 보이니 길게 눌러 복사하면 된다. */
+  var ok;
+  try { ok = copyFallback(txt); } catch(e){ ok = false; }
+  try { done(!!ok); } catch(e){}
+}
+function tvBadge(ok, tk){
+  var st = $('#tStat');
+  if (!st) return;
+  st.className = 'tvstat' + (ok ? '' : ' warn');
+  st.textContent = ok
+    ? ('✅ ' + tk + ' 복사됨 — 트뷰 검색창에 붙여넣기 하세요')
+    : '👇 위 티커를 길게 눌러 복사한 뒤, 트뷰 검색창에 붙여넣으세요';
+}
+function tvCopy(){
+  if (!TV_K) return;
+  var tk = tvTicker(TV_K);
+  copyText(tk, function(ok){ tvBadge(ok, tk); });
+}
+function openTv(k){
+  TV_K = k;
+  var md = meta(k), tk = tvTicker(k);
+  $('#tName').textContent = md.name;
+  $('#tSub').textContent = (md.name === md.sym ? md.sym : md.name + ' · ' + md.sym);
+  $('#tTick').textContent = tk;
+  var st = $('#tStat');
+  st.className = 'tvstat';
+  st.textContent = '티커를 복사하는 중…';
+  openSheet('#tvSheet');
+  tvCopy();
+}
+
+function paintDetail(k){
+  var md = meta(k), q = Q[k] || {};
+  $('#dName').textContent = md.name;
+  $('#dKicker').textContent = '🔵 업비트 원화' + (md.sector ? ' · ' + md.sector : '');
+  $('#dSub').textContent = md.sym + ' · KRW-' + md.sym + (md.pick ? ' · ⭐ 추천' : '');
+
+  var body = $('#dBody');
+  body.textContent = '';
+  var pxRow = document.createElement('div');
+  pxRow.className = 'dpx';
+  var b = document.createElement('b');
+  b.textContent = fmtPrice(q.price);
+  var sp = document.createElement('span');
+  sp.className = chgCls(q.chg);
+  sp.textContent = chgText(q.chg);
+  pxRow.appendChild(b); pxRow.appendChild(sp);
+  body.appendChild(pxRow);
+
+  if (q.high != null && q.low != null && q.high > q.low){
+    var pos = Math.max(0, Math.min(100, (q.price - q.low) / (q.high - q.low) * 100));
+    var bar = document.createElement('div');
+    bar.className = 'dbar';
+    var fill = document.createElement('i');
+    fill.style.width = pos.toFixed(0) + '%';
+    var pin = document.createElement('u');
+    pin.className = chgCls(q.chg);
+    pin.style.left = pos.toFixed(0) + '%';
+    bar.appendChild(fill); bar.appendChild(pin);
+    body.appendChild(bar);
+    var lo = document.createElement('div');
+    lo.className = 'dlo';
+    var l1 = document.createElement('span'); l1.textContent = '저 ' + fmtPrice(q.low);
+    var l2 = document.createElement('span'); l2.textContent = '고 ' + fmtPrice(q.high);
+    lo.appendChild(l1); lo.appendChild(l2);
+    body.appendChild(lo);
+  }
+
+  var grid = document.createElement('div');
+  grid.className = 'dgrid';
+  var cells = [];
+  cells.push(['24h 거래대금', q.turn == null ? '–' : fmtTurn(q.turn) + '원']);
+  cells.push(['시가총액', q.mcap ? ((q.crank ? '#' + q.crank + ' · ' : '') + (fmtCapKRW(q.mcap) || fmtUsd(q.mcap))) : '–']);
+  var t = q.t || {};
+  cells.push(['테크니컬', t.k != null ? (TGRADE[t.k] || TGRADE[2]).t : '–']);
+  cells.push(['RSI(14)', t.r != null ? t.r.toFixed(1) : '–']);
+  cells.push(['김프', q.kimp != null ? ((q.kimp > 0 ? '+' : '') + q.kimp.toFixed(2) + '%') : '–']);
+  cells.push(['김프 기준', q.ksrc === 'binance' ? '바이낸스' : (q.ksrc === 'global' ? '글로벌' : '–')]);
+  for (var i = 0; i < cells.length; i++){
+    var c = document.createElement('div');
+    c.className = 'dcell';
+    var s = document.createElement('span'); s.textContent = cells[i][0];
+    var v = document.createElement('b'); v.textContent = cells[i][1];
+    c.appendChild(s); c.appendChild(v);
+    grid.appendChild(c);
+  }
+  body.appendChild(grid);
+
+  if (md.pick && CAP[k] && CAP[k].why){
+    var note = document.createElement('div');
+    note.className = 'dnote';
+    note.textContent = '⭐ 추천 이유 · ' + CAP[k].why;
+    body.appendChild(note);
+  }
+  var note2 = document.createElement('div');
+  note2.className = 'dnote';
+  note2.textContent = q.stale ? '업비트 응답이 없어 저장해 둔 시세를 보여 주고 있어요.' :
+    ('업비트 원화 마켓 · 24시간 등락률 기준' + (q.kimp != null ? (q.ksrc === 'binance' ? ', 김프는 바이낸스 USDT 대비' : ', 김프는 글로벌 달러가 대비') : ''));
+  body.appendChild(note2);
+
+  /* 차트는 정적 링크 대신 #dTv 버튼 하나 — 전 종목이 같은 시트를 쓴다 */
+  var st = $('#dStar');
+  st.textContent = isWatched(k) ? '★ 관심 해제' : '☆ 관심 담기';
+  st.className = isWatched(k) ? 'on' : '';
+}
+
+function openDetail(k){
+  OPEN_K = k;
+  paintDetail(k);
+  openSheet('#dSheet');
+}
+
+function newsSub(k){
+  var md = meta(k), q = Q[k] || {};
+  var bits = [md.sym];
+  if (md.sector) bits.push(md.sector);
+  if (q.price != null) bits.push(fmtPrice(q.price));
+  return bits.join(' · ');
+}
+function newsMessage(title, body, key){
+  var box = $('#nBody');
+  box.textContent = '';
+  var w = document.createElement('div');
+  w.className = 'news-msg';
+  var b = document.createElement('b'); b.textContent = title;
+  w.appendChild(b);
+  w.appendChild(document.createTextNode(body || ''));
+  if (key){
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'news-retry';
+    btn.setAttribute('data-retry', key);
+    btn.textContent = '다시 불러오기';
+    w.appendChild(document.createElement('br'));
+    w.appendChild(btn);
+  }
+  box.appendChild(w);
+}
+function newsAgo(iso){
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  var diff = Math.round((Date.now() - d.getTime()) / 1000);
+  if (diff < 90) return '방금';
+  if (diff < 3600) return Math.floor(diff/60) + '분 전';
+  if (diff < 86400) return Math.floor(diff/3600) + '시간 전';
+  if (diff < 86400*7) return Math.floor(diff/86400) + '일 전';
+  var p = function(n){ return (n<10?'0':'')+n; };
+  return p(d.getMonth()+1) + '/' + p(d.getDate());
+}
+function newsRender(k, d){
+  var box = $('#nBody');
+  var items = (d && d.items) || [];
+  box.textContent = '';
+  if (!items.length){
+    newsMessage('새 기사가 아직 없어요', '잠시 뒤 다시 불러와 보세요.', k);
+    return;
+  }
+  var metaRow = document.createElement('div');
+  metaRow.className = 'news-meta';
+  var left = document.createElement('span');
+  left.textContent = (d.stale ? '저장된 기사' : '최신순') + ' · ' + items.length + '건';
+  if (d.stale) left.className = 'warn';
+  var right = document.createElement('span');
+  right.textContent = items[0] && items[0].at ? newsAgo(items[0].at) + ' 업데이트' : '';
+  metaRow.appendChild(left); metaRow.appendChild(right);
+  box.appendChild(metaRow);
+
+  for (var i = 0; i < items.length; i++){
+    var it = items[i] || {};
+    var row = document.createElement('article');
+    row.className = 'news-item';
+    var top = document.createElement('div');
+    top.className = 'ni-top';
+    var pr = document.createElement('span');
+    pr.className = 'ni-press'; pr.textContent = it.p || '뉴스';
+    var sep = document.createElement('span'); sep.textContent = '·';
+    var tm = document.createElement('span'); tm.textContent = it.at ? newsAgo(it.at) : '';
+    top.appendChild(pr); top.appendChild(sep); top.appendChild(tm);
+    row.appendChild(top);
+    var ti = document.createElement('div');
+    ti.className = 'ni-title'; ti.textContent = it.t || '';
+    row.appendChild(ti);
+    if (it.s){
+      var su = document.createElement('div');
+      su.className = 'ni-sum'; su.textContent = it.s;
+      row.appendChild(su);
+      var mo = document.createElement('span');
+      mo.className = 'ni-more';
+      row.appendChild(mo);
+    }
+    box.appendChild(row);
+  }
+}
+var NEWS_CACHE = {};
+function newsLoad(k){
+  var box = $('#nBody');
+  box.textContent = '';
+  for (var i = 0; i < 4; i++){
+    var s = document.createElement('div');
+    s.className = 'sk';
+    for (var j = 0; j < 3; j++) s.appendChild(document.createElement('i'));
+    box.appendChild(s);
+  }
+  fetch('api/news?key=' + encodeURIComponent(k), { cache: 'no-store' })
+    .then(function(res){ if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(function(d){
+      if (!d || !d.items || !d.items.length){
+        if (NEWS_K === k) newsMessage('새 기사가 아직 없어요', '잠시 뒤 다시 불러와 보세요.', k);
+        return;
+      }
+      NEWS_CACHE[k] = d;
+      if (NEWS_K === k) newsRender(k, d);
+    })
+    .catch(function(){
+      if (NEWS_K === k) newsMessage('뉴스를 못 불러왔어요', '잠시 뒤 다시 시도해 보세요.', k);
+    });
+}
+function openNews(k){
+  NEWS_K = k;
+  var md = meta(k);
+  $('#nName').textContent = md.name + ' 뉴스';
+  $('#nSub').textContent = newsSub(k);
+  openSheet('#nSheet');
+  if (NEWS_CACHE[k]) newsRender(k, NEWS_CACHE[k]);
+  else newsLoad(k);
+}
+
+/* ── 그리기 ── */
+function paint(){
+  if (VIEW === 'board' || VIEW === 'watch') order();
+  var res = applyFilter();
+  var arr = rows();
+  for (var i = 0; i < arr.length; i++) paintRow(arr[i]);
+  paintHero();
+  paintMeta(res);
+  paintMore(res);
+  paintWatchHead();
+  if (VIEW === 'log') paintLogs();
+  var heat = (VIEW === 'board' && MODE === 'heat');
+  $('#heatWrap').classList.toggle('hide', !heat);
+  $('#list').classList.toggle('hide', heat || VIEW !== 'board' && VIEW !== 'watch');
+  $('#watchEmpty').classList.toggle('hide', !(VIEW === 'watch' && watches().length === 0 && MODE !== 'heat'));
+  if (heat){ try { paintHeat(); } catch(e){} }
+  if (OPEN_K && !$('#dSheet').classList.contains('hide')){ try { paintDetail(OPEN_K); } catch(e){} }
+}
+
+/* ── 필터 UI ── */
+function renderSectors(){
+  var box = $('#secChips');
+  box.textContent = '';
+  SEC = SEC.filter(function(id){ return id === 'pick' || SECTORS.indexOf(id) >= 0; });
+  var mk = function(id, label, cls){
+    var b = document.createElement('button');
+    b.type = 'button';
+    var on = (id === 'all') ? !SEC.length : (SEC.indexOf(id) >= 0);
+    b.className = 'chip' + (cls ? ' ' + cls : '') + (on ? ' on' : '');
+    b.setAttribute('data-sec', id);
+    b.textContent = label;
+    box.appendChild(b);
+  };
+  mk('all', '전체 ' + rows().length);
+  mk('pick', '⭐ 추천종목', 'pk');
+  var arr = rows(), count = {};
+  for (var i = 0; i < arr.length; i++){
+    var sc = arr[i].getAttribute('data-sec') || '';
+    count[sc] = (count[sc] || 0) + 1;
+  }
+  for (var j = 0; j < SECTORS.length; j++){
+    if (!count[SECTORS[j]]) continue;
+    mk(SECTORS[j], SECTORS[j]);
+  }
+}
+
+function renderConds(){
+  var chgBox = $('#condChg'), techBox = $('#condTech');
+  if (!chgBox || !techBox) return;
+  var build = function(box, defs, arr, grp){
+    box.textContent = '';
+    for (var i = 0; i < defs.length; i++){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (arr.indexOf(defs[i][0]) >= 0 ? ' on' : '');
+      b.setAttribute('data-cgrp', grp);
+      b.setAttribute('data-cond', defs[i][0]);
+      b.textContent = defs[i][1];
+      box.appendChild(b);
+    }
+  };
+  build(chgBox, CHG_DEFS, CHG, 'chg');
+  build(techBox, TECH_DEFS, TECH, 'tech');
+  var turnBox = $('#condTurn'), mcapBox = $('#condMcap');
+  if (turnBox) build(turnBox, TURN_DEFS, TURN, 'turn');
+  if (mcapBox) build(mcapBox, MCAP_DEFS, MCAP, 'mcap');
+}
+
+function setView(v){
+  VIEW = v;
+  LIMIT = PAGE;
+  if (v !== 'board'){ SEARCH = ''; var qi = $('#q'); if (qi) qi.value = ''; }
+  $$('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-view') === v); });
+  $('#hdr-board').classList.toggle('hide', v !== 'board');
+  $('#hdr-watch').classList.toggle('hide', v !== 'watch');
+  $('#view-log').classList.toggle('hide', v !== 'log');
+  $('#heatWrap').classList.toggle('hide', !(v === 'board' && MODE === 'heat'));
+  $('#list').classList.toggle('hide', (v === 'board' && MODE === 'heat') || v === 'log');
+  $('#meta').classList.toggle('hide', v === 'log');
+  $('#foot').classList.toggle('hide', v === 'log');
+  $('#watchEmpty').classList.toggle('hide', !(v === 'watch' && watches().length === 0));
+  paint();
+  if (v === 'log') paintLogs();
+}
+
+function setMode(m){
+  MODE = m;
+  try { sessionStorage.setItem('ub_mode', m); } catch(e){}
+  $$('#modeRow .mode').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode') === m); });
+  var heat = (m === 'heat');
+  $('#heatWrap').classList.toggle('hide', !heat || VIEW !== 'board');
+  $('#list').classList.toggle('hide', heat && VIEW === 'board');
+  LIMIT = PAGE;
+  paint();
+}
+
+/* ── 시세 요청 ── */
+function setSync(on){
+  $('#syncBtn').classList.toggle('busy', !!on);
+}
+function fetchLive(force){
+  if (busy) return;
+  var now = Date.now();
+  if (!force && now - lastBeat < 9000) return;
+  busy = true; setSync(true);
+  fetch('api/' + (force ? 'refresh' : 'prices'), { cache: 'no-store' })
+    .then(function(res){ if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(function(d){ ingest(d); BEAT_OK = true; lastBeat = Date.now(); paint(); })
+    .catch(function(){ BEAT_OK = false; lastBeat = Date.now(); paint(); })
+    .then(function(){ busy = false; setSync(false); });
+}
+
+/* ── 이벤트 ── */
+$$('.tab').forEach(function(t){
+  t.addEventListener('click', function(){ setView(t.getAttribute('data-view')); });
+});
+$('#secChips').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-sec]');
+  if (!b) return;
+  var s = b.getAttribute('data-sec');
+  if (s === 'all'){ SEC = []; }
+  else {
+    var i = SEC.indexOf(s);
+    if (i >= 0) SEC.splice(i, 1); else SEC.push(s);
+  }
+  LIMIT = PAGE;
+  renderSectors();
+  paint();
+});
+$('#condChips').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-cond]');
+  if (!b) return;
+  var val = b.getAttribute('data-cond');
+  var grp = b.getAttribute('data-cgrp');
+  var arr = grp === 'chg' ? CHG : (grp === 'tech' ? TECH : (grp === 'turn' ? TURN : MCAP));
+  var i = arr.indexOf(val);
+  if (i >= 0) arr.splice(i, 1); else arr.push(val);
+  LIMIT = PAGE;
+  renderConds();
+  paint();
+});
+var searchTimer = null;
+$('#q').addEventListener('input', function(){
+  var val = $('#q').value;
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){
+    SEARCH = val;
+    LIMIT = PAGE;
+    paint();
+  }, 120);
+});
+$('#moreBtn').addEventListener('click', function(){
+  LIMIT += PAGE;
+  paint();
+});
+$('#sortRow').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-sort]');
+  if (!b) return;
+  var key = b.getAttribute('data-sort');
+  var defD = (key === 'price') ? 1 : -1;
+  var idx = -1;
+  for (var j = 0; j < SORTS.length; j++){ if (SORTS[j].k === key){ idx = j; break; } }
+  if (idx >= 0){
+    if (SORTS.length === 1) SORTS[0].d = -SORTS[0].d;
+    else if (SORTS[idx].d === defD) SORTS[idx].d = -SORTS[idx].d;
+    else SORTS.splice(idx, 1);
+  } else {
+    SORTS.push({k:key, d:defD});
+  }
+  SORT = SORTS[0].k; DIR = SORTS[0].d;
+  $$('#sortRow .sort').forEach(function(s){
+    var sk = s.getAttribute('data-sort'), found = -1;
+    for (var j = 0; j < SORTS.length; j++){ if (SORTS[j].k === sk){ found = j; break; } }
+    s.classList.toggle('on', found >= 0);
+    var i = s.querySelector('i');
+    if (i){
+      if (found >= 0) i.textContent = (SORTS.length > 1 ? (found + 1) : '') + (SORTS[found].d < 0 ? '↓' : '↑');
+      else i.textContent = '↓';
+    }
+  });
+  paint();
+});
+$('#wSortRow').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-wsort]');
+  if (!b) return;
+  WSORT = b.getAttribute('data-wsort');
+  $$('#wSortRow .chip').forEach(function(c){ c.classList.toggle('on', c === b); });
+  paint();
+});
+$('#modeRow').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-mode]');
+  if (!b) return;
+  setMode(b.getAttribute('data-mode'));
+});
+$('#list').addEventListener('click', function(ev){
+  var row = ev.target.closest('.row');
+  if (!row) return;
+  var k = row.getAttribute('data-k');
+  if (ev.target.closest('.ch.alt')){ openTv(k); return; }   /* 상위 97 밖: 티커 복사 시트 */
+  if (ev.target.closest('.ch')) return;          /* 정적 차트 링크는 그대로 동작 */
+  var nb = ev.target.closest('.nb');
+  if (nb){ openNews(k); return; }
+  var st = ev.target.closest('.st');
+  if (st){ toggleWatch(k); paint(); return; }
+  openDetail(k);
+});
+$('#heat').addEventListener('click', function(ev){
+  var t = ev.target.closest('[data-tile]');
+  if (!t) return;
+  openDetail(t.getAttribute('data-tile'));
+});
+
+$('#dClose').addEventListener('click', function(){ closeSheet('#dSheet'); OPEN_K = null; });
+$('#dSheet').addEventListener('click', function(ev){
+  if (ev.target.closest('[data-d-close]')) { closeSheet('#dSheet'); OPEN_K = null; }
+});
+$('#dNews').addEventListener('click', function(){
+  if (!OPEN_K) return;
+  var k = OPEN_K;
+  closeSheet('#dSheet');
+  openNews(k);
+});
+$('#dStar').addEventListener('click', function(){
+  if (!OPEN_K) return;
+  toggleWatch(OPEN_K);
+  paintDetail(OPEN_K);
+  paint();
+});
+$('#tClose').addEventListener('click', function(){ closeSheet('#tvSheet'); TV_K = null; });
+$('#tvSheet').addEventListener('click', function(ev){
+  if (ev.target.closest('[data-t-close]')) { closeSheet('#tvSheet'); TV_K = null; }
+});
+$('#tCopy').addEventListener('click', function(){ tvCopy(); });
+$('#dTv').addEventListener('click', function(){
+  var k = OPEN_K;
+  if (!k) return;
+  closeSheet('#dSheet'); OPEN_K = null;
+  openTv(k);
+});
+$('#nClose').addEventListener('click', function(){ closeSheet('#nSheet'); NEWS_K = null; });
+$('#nSheet').addEventListener('click', function(ev){
+  if (ev.target.closest('[data-n-close]')) { closeSheet('#nSheet'); NEWS_K = null; }
+});
+$('#nBody').addEventListener('click', function(ev){
+  var r = ev.target.closest('[data-retry]');
+  if (r){ newsLoad(r.getAttribute('data-retry')); return; }
+  var item = ev.target.closest('.news-item');
+  if (item && item.querySelector('.ni-sum')) item.classList.toggle('open');
+});
+document.addEventListener('keydown', function(ev){
+  if (ev && ev.key === 'Escape'){
+    if (!$('#tvSheet').classList.contains('hide')) { closeSheet('#tvSheet'); TV_K = null; }
+    else if (!$('#dSheet').classList.contains('hide')) { closeSheet('#dSheet'); OPEN_K = null; }
+    else if (!$('#nSheet').classList.contains('hide')) { closeSheet('#nSheet'); NEWS_K = null; }
+  }
+});
+$('#syncBtn').addEventListener('click', function(){ fetchLive(true); });
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) fetchLive(true); });
+window.addEventListener('pageshow', function(){ fetchLive(true); });
+window.addEventListener('online', function(){ fetchLive(true); });
+
+var rz = null;
+window.addEventListener('resize', function(){
+  if (VIEW !== 'board' || MODE !== 'heat') return;
+  clearTimeout(rz);
+  rz = setTimeout(paintHeat, 140);
+});
+
+/* ── 일지 ── */
+function refreshCalc(){
+  var px = parseFloat(String($('#lPx').value).replace(/[^0-9.]/g,''));
+  var qty = parseFloat(String($('#lQty').value).replace(/[^0-9.]/g,''));
+  $('#lCalc').textContent = (px && qty) ? ('금액 ' + fmtAmt(px * qty)) : '금액 –';
+}
+$('#lPx').addEventListener('input', refreshCalc);
+$('#lQty').addEventListener('input', refreshCalc);
+$('#addLogBtn').addEventListener('click', function(){
+  var sym = $('#lCoin').value.trim();
+  if (!sym) { $('#lCoin').focus(); return; }
+  var card = null, arr = rows();
+  for (var i = 0; i < arr.length; i++){
+    var k = arr[i].getAttribute('data-k');
+    var nm = arr[i].querySelector('.nm');
+    if (k.toUpperCase() === sym.toUpperCase()
+        || (nm && nm.textContent.trim() === sym)) { card = arr[i]; break; }
+  }
+  var key = card ? card.getAttribute('data-k') : sym.toUpperCase();
+  var name = card ? card.querySelector('.nm').textContent.trim() : sym;
+  var id = String(Date.now());
+  localStorage.setItem('ub_log_' + id, JSON.stringify({
+    id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
+    k: key, name: name, px: $('#lPx').value.trim(), qty: $('#lQty').value.trim(),
+    memo: $('#lMemo').value.trim()
+  }));
+  $('#lCoin').value = ''; $('#lPx').value = ''; $('#lQty').value = ''; $('#lMemo').value = '';
+  refreshCalc();
+  paintLogs();
+});
+$('#logList').addEventListener('click', function(ev){
+  var rm = ev.target.closest('[data-log]');
+  if (!rm) return;
+  localStorage.removeItem('ub_log_' + rm.getAttribute('data-log'));
+  paintLogs();
+});
+
+/* ── 시작 ── */
+$('#lDate').value = todayStr();
+(function fillCoins(){
+  var dl = $('#coinList'), arr = rows();
+  for (var i = 0; i < arr.length; i++){
+    var o = document.createElement('option');
+    o.value = arr[i].getAttribute('data-k');
+    o.label = arr[i].querySelector('.nm').textContent.trim();
+    dl.appendChild(o);
+  }
+})();
+try { MODE = sessionStorage.getItem('ub_mode') || 'list'; } catch(e){}
+$$('#modeRow .mode').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode') === MODE); });
+try { renderSectors(); } catch(e){}
+try { renderConds(); } catch(e){}
+try { refreshCalc(); } catch(e){}
+try { paint(); } catch(e){}
+try { fetchLive(false); } catch(e){}
+setInterval(function(){ if (!document.hidden) fetchLive(false); }, 30000);
+})();
+</script>
+</body>
+</html>
