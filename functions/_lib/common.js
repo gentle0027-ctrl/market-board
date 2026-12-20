@@ -433,7 +433,7 @@ export function newsFinish(rows, keep = 8, freshDays = 45) {
     const sig = titleSig(title);
     if (seen.has(sig)) continue;
     seen.add(sig);
-    uniq.push({ t: title, p: row.p || "", at: row.at || "", s: row.s || "" });
+    uniq.push({ t: title, p: row.p || "", at: row.at || "", s: row.s || "", u: row.u || "" });
   }
   uniq.sort((a, b) => newsStamp(b) - newsStamp(a));
   const cutoff = Date.now() - freshDays * 86400 * 1000;
@@ -483,7 +483,8 @@ export function parseRss(xml) {
     }
     let desc = cleanText(pick(block, "description"), 200);
     if (desc && (desc.startsWith(title.slice(0, 18)) || title.startsWith(desc.slice(0, 18)))) desc = "";
-    rows.push({ t: title, p: press, at: feedTime(pick(block, "pubDate")), s: desc });
+    rows.push({ t: title, p: press, at: feedTime(pick(block, "pubDate")), s: desc,
+                u: cleanText(pick(block, "link")) });
   }
   return rows;
 }

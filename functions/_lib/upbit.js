@@ -499,7 +499,7 @@ export async function handleCoins(context) {
 // ---------------------------------------------------------------------------
 async function newsTarget(context) {
   const raw = queryParam(context, "key").trim();
-  if (!raw) return null;
+  if (!raw) return { key: "시장", name: "가상화폐" };  // 키 없음 = 시장 전체 최근 뉴스
   const up = raw.toUpperCase();
   const bm = BASE_MAP[up];
   if (bm) return { key: up, name: bm.name };

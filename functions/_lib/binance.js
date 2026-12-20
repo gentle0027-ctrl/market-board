@@ -459,7 +459,7 @@ export async function handleCoins(context) {
 // ---------------------------------------------------------------------------
 function newsTarget(context) {
   let raw = queryParam(context, "key").trim().toUpperCase();
-  if (!raw) return null;
+  if (!raw) return { base: "MARKET", key: "MARKET", tick: "시장", name: "가상화폐" };  // 시장 전체 최근 뉴스
   let base = raw.endsWith("USDT.P") ? raw.slice(0, -6) : raw;
   if (base.endsWith("USDT") && COIN_META[base.slice(0, -4)]) base = base.slice(0, -4);
   if (!/^[A-Z0-9]{1,24}$/.test(base)) return null;

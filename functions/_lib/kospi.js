@@ -546,7 +546,7 @@ async function newsTarget(context) {
   const hit = key ? rows.find((r) => r[0] === key.toUpperCase()) : null;
   if (hit) return { ckey: hit[0], name: hit[1], ticker: hit[0], mk: "kr", code: hit[0] };
   const raw = name || sym || key;
-  if (!raw) return null;
+  if (!raw) return { ckey: "MARKET", name: "코스피", ticker: "KOSPI", mk: "kr", code: null };  // 시장 전체 최근 뉴스
   const kr = resolveKr(raw, rows);
   if (kr) return kr;
   return { ckey: "y:" + raw.toUpperCase(), name: name || raw, ticker: raw, mk: "us", code: null };
@@ -566,6 +566,7 @@ async function newsNaverKr(code) {
         p: cleanText(it.officeName, 24),
         at: compactTime(it.datetime),
         s: cleanText(it.body, 200),
+        u: String(it.mobileNewsUrl || "").trim(),
       });
     }
   }

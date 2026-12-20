@@ -548,7 +548,8 @@ export async function handleQuote(context) {
 // ---------------------------------------------------------------------------
 async function newsTarget(context) {
   const key = queryParam(context, "key").trim().toUpperCase();
-  if (!key || !/^[A-Z][A-Z0-9.\-]{0,9}$/.test(key)) return null;
+  if (!key) return { key: "MARKET", name: "나스닥", en: "NASDAQ", ticker: "NASDAQ", ncode: "", strict: false };  // 시장 전체 최근 뉴스
+  if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(key)) return null;
   const cur = CURATED[key];
   const uni = await fullRaw(false);
   const idx = uni && uni.byKey ? uni.byKey.get(key) : undefined;
