@@ -22,6 +22,16 @@ const NEWS_RSS = [
   "https://news.google.com/rss/search?q=%EC%BD%94%EC%8A%A4%ED%94%BC+OR+%EB%82%98%EC%8A%A4%EB%8B%A5+%EA%B8%89%EB%93%B1+OR+%EA%B8%89%EB%9D%BD+OR+%EA%B8%88%EB%A6%AC&hl=ko&gl=KR&ceid=KR:ko",
 ];
 
+// Google News RSS는 Cloudflare 출구 IP에서 차단("Sorry…" HTML)된다.
+// Google 피드가 비어 있으면 아래 국내 속보 RSS에서 시장·급등락 키워드가 맞는 기사만 골라 알림에 쓴다.
+const NEWS_RSS_FALLBACK = [
+  "https://www.yna.co.kr/rss/market.xml",
+  "https://www.yna.co.kr/rss/economy.xml",
+  "https://www.mk.co.kr/rss/40300001/",
+];
+const NEWS_MARKET_RE = /비트코인|이더리움|가상자산|가상화폐|코인|알트코인|코스피|코스닥|나스닥|다우|S&P|뉴욕증시|미 증시|국내증시|증시|환율|원달러|한국은행|연준|물가|기준금리|국채|채권/;
+const NEWS_MOVE_RE = /급등|급락|폭등|폭락|속보|패닉|급반등|급추락|돌파|최고치|최저치|마감|사상 최대|사상 최저|급변|요동|출렁/; 
+
 const BUTTON_ROWS = [
   [
     { text: "🇰🇷 업비트", callback_data: "mkt:upbit" },
@@ -430,20 +440,24 @@ async function runHourly(env) {
 // ---------------------------------------------------------------------------
 // 5분 급등락·뉴스 알림 (cron: */5 * * * *)
 // ---------------------------------------------------------------------------
-async function fetchRssItems(url) {
+async function fetchRssItems(url, limit = 5) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, {
       signal: ctrl.signal,
-      headers: { Accept: "*/*", "User-Agent": "Mozilla/5.0" },
+      headers: {
+        Accept: "application/rss+xml, application/xml, text/xml, application/json, */*",
+        "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+      },
     });
     if (!res.ok) return [];
     const xml = await res.text();
     const out = [];
     const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
     let m;
-    while ((m = itemRe.exec(xml)) && out.length < 5) {
+    while ((m = itemRe.exec(xml)) && out.length < limit) {
       const body = m[1];
       const title = pickTag(body, "title");
       const link = pickTag(body, "link");
@@ -530,12 +544,20 @@ async function runWatch(env) {
     /* 업비트 조회 실패 시에도 뉴스는 처리 */
   }
 
-  // 2) Google News RSS (코인 + 주식 속보)
-  const fetchedNews = [];
-  for (const rurl of NEWS_RSS) {
-    const items = await fetchRssItems(rurl);
-    for (const it of items) fetchedNews.push(it);
+  // 2) Google News RSS (코인 + 주식 속보) — 비어 있으면 국내 속보 RSS로 대체
+  const googleNews = (await Promise.all(NEWS_RSS.map((u) => fetchRssItems(u, 5)))).flat();
+  let fetchedNews = googleNews;
+  if (!fetchedNews.length) {
+    const fbItems = (await Promise.all(NEWS_RSS_FALLBACK.map((u) => fetchRssItems(u, 60)))).flat();
+    const seenTitles = new Set();
+    fetchedNews = fbItems.filter((n) => {
+      if (!NEWS_MARKET_RE.test(n.title) || !NEWS_MOVE_RE.test(n.title)) return false;
+      if (seenTitles.has(n.title)) return false;
+      seenTitles.add(n.title);
+      return true;
+    }).slice(0, 10);
   }
+  console.log("tg-bot news: google=" + googleNews.length + " used=" + fetchedNews.length);
 
   const prevSurges = new Set(Array.isArray(prev.alerted_surges) ? prev.alerted_surges : []);
   const prevDrops = new Set(Array.isArray(prev.alerted_drops) ? prev.alerted_drops : []);
