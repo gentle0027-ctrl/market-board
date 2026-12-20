@@ -355,12 +355,25 @@
     background:var(--card);color:var(--ink);font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}
   .more:active{background:var(--accent-soft)}
 .tv-tf-row{display:flex;gap:6px;margin:8px 0 10px}.tv-tf{flex:1;padding:8px 4px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font-size:12px;font-weight:700;cursor:pointer;text-align:center}.tv-tf.on{background:#f0b90b;color:#111;border-color:#f0b90b}
+
+.mnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.mnav-btn{display:flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 4px;border-radius:10px;border:1px solid rgba(128,128,128,.25);background:rgba(128,128,128,.10);color:inherit;text-decoration:none;font-size:12.5px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;transition:transform .12s,background .15s,border-color .15s}
+.mnav-btn:active{transform:scale(.97)}
+.mnav-btn.on{background:#2563eb;border-color:#2563eb;color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.28)}
+
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <header class="board">
+  
+  <nav class="mnav" aria-label="마켓 이동">
+    <a class="mnav-btn" href="/upbit/">🔵 업비트</a>
+    <a class="mnav-btn" href="/binance/">🟡 바이낸스</a>
+    <a class="mnav-btn on" href="/kospi/" aria-current="page">📈 코스피</a>
+    <a class="mnav-btn" href="/nasdaq/">🇺🇸 나스닥</a>
+  </nav>
+<header class="board">
     <div class="btop">
       <span class="tag"><i class="dot" id="dot"></i>KOSPI ALL</span>
       <span class="right">
@@ -448,7 +461,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005930/" aria-label="삼성전자 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005930/" aria-label="삼성전자 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="005930" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="005930" aria-label="관심종목">☆</button>
       </span>
@@ -464,7 +477,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000660/" aria-label="SK하이닉스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000660/" aria-label="SK하이닉스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000660" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000660" aria-label="관심종목">☆</button>
       </span>
@@ -480,7 +493,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-402340/" aria-label="SK스퀘어 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-402340/" aria-label="SK스퀘어 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="402340" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="402340" aria-label="관심종목">☆</button>
       </span>
@@ -496,7 +509,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-373220/" aria-label="LG에너지솔루션 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-373220/" aria-label="LG에너지솔루션 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="373220" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="373220" aria-label="관심종목">☆</button>
       </span>
@@ -512,7 +525,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009150/" aria-label="삼성전기 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009150/" aria-label="삼성전기 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="009150" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="009150" aria-label="관심종목">☆</button>
       </span>
@@ -528,7 +541,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-207940/" aria-label="삼성바이오로직스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-207940/" aria-label="삼성바이오로직스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="207940" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="207940" aria-label="관심종목">☆</button>
       </span>
@@ -544,7 +557,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005380/" aria-label="현대차 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005380/" aria-label="현대차 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="005380" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="005380" aria-label="관심종목">☆</button>
       </span>
@@ -560,7 +573,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-068270/" aria-label="셀트리온 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-068270/" aria-label="셀트리온 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="068270" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="068270" aria-label="관심종목">☆</button>
       </span>
@@ -576,7 +589,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-105560/" aria-label="KB금융 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-105560/" aria-label="KB금융 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="105560" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="105560" aria-label="관심종목">☆</button>
       </span>
@@ -592,7 +605,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-032830/" aria-label="삼성생명 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-032830/" aria-label="삼성생명 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="032830" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="032830" aria-label="관심종목">☆</button>
       </span>
@@ -608,7 +621,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-028260/" aria-label="삼성물산 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-028260/" aria-label="삼성물산 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="028260" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="028260" aria-label="관심종목">☆</button>
       </span>
@@ -624,7 +637,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006400/" aria-label="삼성SDI 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006400/" aria-label="삼성SDI 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="006400" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="006400" aria-label="관심종목">☆</button>
       </span>
@@ -640,7 +653,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000270/" aria-label="기아 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000270/" aria-label="기아 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000270" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000270" aria-label="관심종목">☆</button>
       </span>
@@ -656,7 +669,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-055550/" aria-label="신한지주 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-055550/" aria-label="신한지주 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="055550" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="055550" aria-label="관심종목">☆</button>
       </span>
@@ -672,7 +685,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-012450/" aria-label="한화에어로스페이스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-012450/" aria-label="한화에어로스페이스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="012450" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="012450" aria-label="관심종목">☆</button>
       </span>
@@ -688,7 +701,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-012330/" aria-label="현대모비스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-012330/" aria-label="현대모비스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="012330" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="012330" aria-label="관심종목">☆</button>
       </span>
@@ -704,7 +717,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-034020/" aria-label="두산에너빌리티 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-034020/" aria-label="두산에너빌리티 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="034020" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="034020" aria-label="관심종목">☆</button>
       </span>
@@ -720,7 +733,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-034730/" aria-label="SK 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-034730/" aria-label="SK 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="034730" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="034730" aria-label="관심종목">☆</button>
       </span>
@@ -736,7 +749,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-329180/" aria-label="HD현대중공업 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-329180/" aria-label="HD현대중공업 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="329180" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="329180" aria-label="관심종목">☆</button>
       </span>
@@ -752,7 +765,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-086790/" aria-label="하나금융지주 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-086790/" aria-label="하나금융지주 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="086790" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="086790" aria-label="관심종목">☆</button>
       </span>
@@ -768,7 +781,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-066570/" aria-label="LG전자 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-066570/" aria-label="LG전자 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="066570" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="066570" aria-label="관심종목">☆</button>
       </span>
@@ -784,7 +797,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-035420/" aria-label="NAVER 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-035420/" aria-label="NAVER 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="035420" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="035420" aria-label="관심종목">☆</button>
       </span>
@@ -800,7 +813,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010120/" aria-label="LS ELECTRIC 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010120/" aria-label="LS ELECTRIC 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="010120" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="010120" aria-label="관심종목">☆</button>
       </span>
@@ -816,7 +829,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-011200/" aria-label="HMM 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-011200/" aria-label="HMM 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="011200" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="011200" aria-label="관심종목">☆</button>
       </span>
@@ -832,7 +845,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-316140/" aria-label="우리금융지주 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-316140/" aria-label="우리금융지주 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="316140" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="316140" aria-label="관심종목">☆</button>
       </span>
@@ -848,7 +861,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-018260/" aria-label="삼성에스디에스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-018260/" aria-label="삼성에스디에스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="018260" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="018260" aria-label="관심종목">☆</button>
       </span>
@@ -864,7 +877,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005490/" aria-label="POSCO홀딩스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005490/" aria-label="POSCO홀딩스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="005490" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="005490" aria-label="관심종목">☆</button>
       </span>
@@ -880,7 +893,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000810/" aria-label="삼성화재 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000810/" aria-label="삼성화재 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000810" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000810" aria-label="관심종목">☆</button>
       </span>
@@ -896,7 +909,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-298040/" aria-label="효성중공업 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-298040/" aria-label="효성중공업 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="298040" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="298040" aria-label="관심종목">☆</button>
       </span>
@@ -912,7 +925,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-051910/" aria-label="LG화학 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-051910/" aria-label="LG화학 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="051910" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="051910" aria-label="관심종목">☆</button>
       </span>
@@ -928,7 +941,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010130/" aria-label="고려아연 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010130/" aria-label="고려아연 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="010130" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="010130" aria-label="관심종목">☆</button>
       </span>
@@ -944,7 +957,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-138040/" aria-label="메리츠금융지주 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-138040/" aria-label="메리츠금융지주 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="138040" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="138040" aria-label="관심종목">☆</button>
       </span>
@@ -960,7 +973,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-267260/" aria-label="HD현대일렉트릭 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-267260/" aria-label="HD현대일렉트릭 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="267260" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="267260" aria-label="관심종목">☆</button>
       </span>
@@ -976,7 +989,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009540/" aria-label="HD한국조선해양 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009540/" aria-label="HD한국조선해양 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="009540" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="009540" aria-label="관심종목">☆</button>
       </span>
@@ -992,7 +1005,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-015760/" aria-label="한국전력 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-015760/" aria-label="한국전력 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="015760" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="015760" aria-label="관심종목">☆</button>
       </span>
@@ -1008,7 +1021,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-033780/" aria-label="KT&amp;G 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-033780/" aria-label="KT&amp;G 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="033780" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="033780" aria-label="관심종목">☆</button>
       </span>
@@ -1024,7 +1037,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003670/" aria-label="포스코퓨처엠 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003670/" aria-label="포스코퓨처엠 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="003670" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="003670" aria-label="관심종목">☆</button>
       </span>
@@ -1040,7 +1053,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-042700/" aria-label="한미반도체 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-042700/" aria-label="한미반도체 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="042700" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="042700" aria-label="관심종목">☆</button>
       </span>
@@ -1056,7 +1069,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-086280/" aria-label="현대글로비스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-086280/" aria-label="현대글로비스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="086280" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="086280" aria-label="관심종목">☆</button>
       </span>
@@ -1072,7 +1085,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-042660/" aria-label="한화오션 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-042660/" aria-label="한화오션 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="042660" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="042660" aria-label="관심종목">☆</button>
       </span>
@@ -1088,7 +1101,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-017670/" aria-label="SK텔레콤 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-017670/" aria-label="SK텔레콤 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="017670" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="017670" aria-label="관심종목">☆</button>
       </span>
@@ -1104,7 +1117,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-096770/" aria-label="SK이노베이션 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-096770/" aria-label="SK이노베이션 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="096770" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="096770" aria-label="관심종목">☆</button>
       </span>
@@ -1120,7 +1133,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003550/" aria-label="LG 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003550/" aria-label="LG 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="003550" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="003550" aria-label="관심종목">☆</button>
       </span>
@@ -1136,7 +1149,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-024110/" aria-label="기업은행 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-024110/" aria-label="기업은행 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="024110" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="024110" aria-label="관심종목">☆</button>
       </span>
@@ -1152,7 +1165,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010140/" aria-label="삼성중공업 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010140/" aria-label="삼성중공업 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="010140" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="010140" aria-label="관심종목">☆</button>
       </span>
@@ -1168,7 +1181,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-035720/" aria-label="카카오 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-035720/" aria-label="카카오 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="035720" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="035720" aria-label="관심종목">☆</button>
       </span>
@@ -1184,7 +1197,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-272210/" aria-label="한화시스템 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-272210/" aria-label="한화시스템 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="272210" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="272210" aria-label="관심종목">☆</button>
       </span>
@@ -1200,7 +1213,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-028050/" aria-label="삼성E&amp;A 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-028050/" aria-label="삼성E&amp;A 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="028050" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="028050" aria-label="관심종목">☆</button>
       </span>
@@ -1216,7 +1229,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-180640/" aria-label="한진칼 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-180640/" aria-label="한진칼 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="180640" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="180640" aria-label="관심종목">☆</button>
       </span>
@@ -1232,7 +1245,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003490/" aria-label="대한항공 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003490/" aria-label="대한항공 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="003490" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="003490" aria-label="관심종목">☆</button>
       </span>
@@ -1248,7 +1261,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-307950/" aria-label="현대오토에버 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-307950/" aria-label="현대오토에버 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="307950" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="307950" aria-label="관심종목">☆</button>
       </span>
@@ -1264,7 +1277,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-030200/" aria-label="KT 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-030200/" aria-label="KT 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="030200" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="030200" aria-label="관심종목">☆</button>
       </span>
@@ -1280,7 +1293,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-278470/" aria-label="에이피알 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-278470/" aria-label="에이피알 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="278470" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="278470" aria-label="관심종목">☆</button>
       </span>
@@ -1296,7 +1309,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006800/" aria-label="미래에셋증권 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006800/" aria-label="미래에셋증권 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="006800" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="006800" aria-label="관심종목">☆</button>
       </span>
@@ -1312,7 +1325,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-267250/" aria-label="HD현대 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-267250/" aria-label="HD현대 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="267250" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="267250" aria-label="관심종목">☆</button>
       </span>
@@ -1328,7 +1341,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010950/" aria-label="S-Oil 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-010950/" aria-label="S-Oil 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="010950" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="010950" aria-label="관심종목">☆</button>
       </span>
@@ -1344,7 +1357,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-323410/" aria-label="카카오뱅크 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-323410/" aria-label="카카오뱅크 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="323410" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="323410" aria-label="관심종목">☆</button>
       </span>
@@ -1360,7 +1373,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047810/" aria-label="한국항공우주 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047810/" aria-label="한국항공우주 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="047810" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="047810" aria-label="관심종목">☆</button>
       </span>
@@ -1376,7 +1389,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005940/" aria-label="NH투자증권 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005940/" aria-label="NH투자증권 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="005940" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="005940" aria-label="관심종목">☆</button>
       </span>
@@ -1392,7 +1405,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-443060/" aria-label="HD현대마린솔루션 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-443060/" aria-label="HD현대마린솔루션 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="443060" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="443060" aria-label="관심종목">☆</button>
       </span>
@@ -1408,7 +1421,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-064400/" aria-label="LG씨엔에스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-064400/" aria-label="LG씨엔에스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="064400" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="064400" aria-label="관심종목">☆</button>
       </span>
@@ -1424,7 +1437,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-0126Z0/" aria-label="삼성에피스홀딩스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-0126Z0/" aria-label="삼성에피스홀딩스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="0126Z0" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="0126Z0" aria-label="관심종목">☆</button>
       </span>
@@ -1440,7 +1453,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003230/" aria-label="삼양식품 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-003230/" aria-label="삼양식품 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="003230" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="003230" aria-label="관심종목">☆</button>
       </span>
@@ -1456,7 +1469,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-079550/" aria-label="LIG디펜스앤에어로스페이스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-079550/" aria-label="LIG디펜스앤에어로스페이스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="079550" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="079550" aria-label="관심종목">☆</button>
       </span>
@@ -1472,7 +1485,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000150/" aria-label="두산 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000150/" aria-label="두산 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000150" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000150" aria-label="관심종목">☆</button>
       </span>
@@ -1488,7 +1501,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005830/" aria-label="DB손해보험 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-005830/" aria-label="DB손해보험 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="005830" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="005830" aria-label="관심종목">☆</button>
       </span>
@@ -1504,7 +1517,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-259960/" aria-label="크래프톤 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-259960/" aria-label="크래프톤 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="259960" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="259960" aria-label="관심종목">☆</button>
       </span>
@@ -1520,7 +1533,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-090430/" aria-label="아모레퍼시픽 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-090430/" aria-label="아모레퍼시픽 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="090430" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="090430" aria-label="관심종목">☆</button>
       </span>
@@ -1536,7 +1549,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000720/" aria-label="현대건설 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000720/" aria-label="현대건설 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000720" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000720" aria-label="관심종목">☆</button>
       </span>
@@ -1552,7 +1565,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047050/" aria-label="포스코인터내셔널 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047050/" aria-label="포스코인터내셔널 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="047050" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="047050" aria-label="관심종목">☆</button>
       </span>
@@ -1568,7 +1581,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-161390/" aria-label="한국타이어앤테크놀로지 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-161390/" aria-label="한국타이어앤테크놀로지 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="161390" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="161390" aria-label="관심종목">☆</button>
       </span>
@@ -1584,7 +1597,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-071050/" aria-label="한국금융지주 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-071050/" aria-label="한국금융지주 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="071050" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="071050" aria-label="관심종목">☆</button>
       </span>
@@ -1600,7 +1613,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-352820/" aria-label="하이브 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-352820/" aria-label="하이브 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="352820" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="352820" aria-label="관심종목">☆</button>
       </span>
@@ -1616,7 +1629,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-064350/" aria-label="현대로템 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-064350/" aria-label="현대로템 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="064350" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="064350" aria-label="관심종목">☆</button>
       </span>
@@ -1632,7 +1645,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-011070/" aria-label="LG이노텍 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-011070/" aria-label="LG이노텍 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="011070" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="011070" aria-label="관심종목">☆</button>
       </span>
@@ -1648,7 +1661,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000500/" aria-label="가온전선 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000500/" aria-label="가온전선 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000500" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000500" aria-label="관심종목">☆</button>
       </span>
@@ -1664,7 +1677,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-078930/" aria-label="GS 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-078930/" aria-label="GS 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="078930" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="078930" aria-label="관심종목">☆</button>
       </span>
@@ -1680,7 +1693,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-021240/" aria-label="코웨이 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-021240/" aria-label="코웨이 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="021240" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="021240" aria-label="관심종목">☆</button>
       </span>
@@ -1696,7 +1709,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-016360/" aria-label="삼성증권 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-016360/" aria-label="삼성증권 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="016360" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="016360" aria-label="관심종목">☆</button>
       </span>
@@ -1712,7 +1725,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-326030/" aria-label="SK바이오팜 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-326030/" aria-label="SK바이오팜 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="326030" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="326030" aria-label="관심종목">☆</button>
       </span>
@@ -1728,7 +1741,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-032640/" aria-label="LG유플러스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-032640/" aria-label="LG유플러스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="032640" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="032640" aria-label="관심종목">☆</button>
       </span>
@@ -1744,7 +1757,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006260/" aria-label="LS 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-006260/" aria-label="LS 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="006260" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="006260" aria-label="관심종목">☆</button>
       </span>
@@ -1760,7 +1773,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-039490/" aria-label="키움증권 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-039490/" aria-label="키움증권 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="039490" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="039490" aria-label="관심종목">☆</button>
       </span>
@@ -1776,7 +1789,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-128940/" aria-label="한미약품 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-128940/" aria-label="한미약품 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="128940" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="128940" aria-label="관심종목">☆</button>
       </span>
@@ -1792,7 +1805,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-007660/" aria-label="이수페타시스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-007660/" aria-label="이수페타시스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="007660" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="007660" aria-label="관심종목">☆</button>
       </span>
@@ -1808,7 +1821,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000100/" aria-label="유한양행 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000100/" aria-label="유한양행 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000100" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000100" aria-label="관심종목">☆</button>
       </span>
@@ -1824,7 +1837,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009830/" aria-label="한화솔루션 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-009830/" aria-label="한화솔루션 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="009830" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="009830" aria-label="관심종목">☆</button>
       </span>
@@ -1840,7 +1853,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-377300/" aria-label="카카오페이 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-377300/" aria-label="카카오페이 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="377300" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="377300" aria-label="관심종목">☆</button>
       </span>
@@ -1856,7 +1869,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-271560/" aria-label="오리온 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-271560/" aria-label="오리온 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="271560" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="271560" aria-label="관심종목">☆</button>
       </span>
@@ -1872,7 +1885,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-088980/" aria-label="맥쿼리인프라 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-088980/" aria-label="맥쿼리인프라 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="088980" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="088980" aria-label="관심종목">☆</button>
       </span>
@@ -1888,7 +1901,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-241560/" aria-label="두산밥캣 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-241560/" aria-label="두산밥캣 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="241560" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="241560" aria-label="관심종목">☆</button>
       </span>
@@ -1904,7 +1917,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047040/" aria-label="대우건설 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-047040/" aria-label="대우건설 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="047040" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="047040" aria-label="관심종목">☆</button>
       </span>
@@ -1920,7 +1933,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-029780/" aria-label="삼성카드 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-029780/" aria-label="삼성카드 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="029780" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="029780" aria-label="관심종목">☆</button>
       </span>
@@ -1952,7 +1965,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-353200/" aria-label="대덕전자 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-353200/" aria-label="대덕전자 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="353200" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="353200" aria-label="관심종목">☆</button>
       </span>
@@ -1968,7 +1981,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-454910/" aria-label="두산로보틱스 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-454910/" aria-label="두산로보틱스 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="454910" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="454910" aria-label="관심종목">☆</button>
       </span>
@@ -1984,7 +1997,7 @@
         <span class="wmeta hide"><span class="wt"></span></span>
       </div>
       <span class="acts">
-        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000990/" aria-label="DB하이텍 트레이딩뷰 차트">↗</a>
+        <a class="ch" href="https://kr.tradingview.com/symbols/KRX-000990/" aria-label="DB하이텍 트레이딩뷰 차트" target="_blank" rel="noopener noreferrer">↗</a>
         <button class="nb" type="button" data-key="000990" aria-label="뉴스">🔥</button>
         <button class="st" type="button" data-key="000990" aria-label="관심종목">☆</button>
       </span>
@@ -2055,7 +2068,7 @@
       <div class="tv-tf-row" id="tvTfRow"><button type="button" class="tv-tf" data-tf="240" data-lbl="4시간">단기 · 4시간</button><button type="button" class="tv-tf on" data-tf="D" data-lbl="1일">중기 · 1일</button><button type="button" class="tv-tf" data-tf="W" data-lbl="1주">장기 · 1주</button></div>
       <div class="shlinks">
         <button class="shl alt" type="button" id="tCopy">티커 복사</button>
-        <a class="shl tv-open" href="https://kr.tradingview.com/chart/">트레이딩뷰 열기 ↗</a>
+        <a class="shl tv-open" href="https://kr.tradingview.com/chart/" target="_blank" rel="noopener noreferrer">트레이딩뷰 열기 ↗</a>
       </div>
     </footer>
   </section>
