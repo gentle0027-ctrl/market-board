@@ -2158,6 +2158,7 @@
   </section>
 </div>
 
+<script src="../auth.js"></script>
 <script>
 (function(){
 'use strict';
@@ -2209,14 +2210,7 @@ function todayStr(){
   return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
 }
 function listByPrefix(prefix){
-  var out = [];
-  for (var i = 0; i < localStorage.length; i++){
-    var k = localStorage.key(i);
-    if (k && k.indexOf(prefix) === 0){
-      try { var o = JSON.parse(localStorage.getItem(k)); if (o) out.push(o); } catch(e){}
-    }
-  }
-  return out;
+  return (window.HTAuth ? HTAuth.list(prefix) : []);
 }
 function watches(){ return listByPrefix('fin_watch_'); }
 function logs(){ return listByPrefix('fin_log_'); }
@@ -3172,7 +3166,24 @@ function ensureAllQuotes(){
     .then(function(){ busyFull = false; });
 }
 
+function lockViewUI(){
+  if (window.HTAuth) HTAuth.setLocked(true);
+  var ids = ['hdr-market','hdr-watch','view-log','heatWrap','board','moreBtn','foot','meta','watchEmpty','extraWrap'];
+  for (var i = 0; i < ids.length; i++){
+    var el = document.getElementById(ids[i]);
+    if (el) el.classList.add('hide');
+  }
+  var ll = $('#logList'); if (ll) ll.textContent = '';
+  var ex = $('#extra'); if (ex) ex.textContent = '';
+  var wc = $('#wCount'); if (wc) wc.textContent = '0';
+}
+
 function paint(){
+  if ((VIEW === 'watch' || VIEW === 'log') && window.HTAuth && !HTAuth.isLoggedIn()){
+    lockViewUI();
+    return;
+  }
+  if (window.HTAuth) HTAuth.setLocked(false);
   var items = sorted(searchFilter(listAll()));
   renderRows(items);
   paintHero(items);
@@ -3265,6 +3276,9 @@ function renderConds(){
 function setView(v){
   VIEW = v;
   $$('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-view') === v); });
+  var locked = (v === 'watch' || v === 'log') && !(window.HTAuth && HTAuth.isLoggedIn());
+  if (locked){ lockViewUI(); return; }
+  if (window.HTAuth) HTAuth.setLocked(false);
   $('#hdr-market').classList.toggle('hide', v !== 'market');
   $('#hdr-watch').classList.toggle('hide', v !== 'watch');
   $('#view-log').classList.toggle('hide', v !== 'log');
@@ -3637,7 +3651,14 @@ document.addEventListener('keydown', function(ev){
 });
 
 $$('.tab').forEach(function(t){
-  t.addEventListener('click', function(){ setView(t.getAttribute('data-view')); });
+  t.addEventListener('click', function(){
+    var v = t.getAttribute('data-view');
+    if ((v === 'watch' || v === 'log') && window.HTAuth && !HTAuth.isLoggedIn()){
+      HTAuth.requireAuth(function(){ setView(v); });
+      return;
+    }
+    setView(v);
+  });
 });
 $('#viewRow').addEventListener('click', function(ev){
   var b = ev.target.closest('[data-mode]');
@@ -3702,61 +3723,79 @@ $('#board').addEventListener('click', function(ev){
   var row = st.closest('.row');
   if (!row) return;
   var key = row.getAttribute('data-key');
-  var w = watchOf(key);
-  if (w){
-    localStorage.removeItem('fin_watch_' + w.id);
-  } else {
-    var id = String(Date.now()) + '_' + key;
-    localStorage.setItem('fin_watch_' + id, JSON.stringify({
-      id: id, sym: key, mkt: '한국주식', target: '', memo: UM[key] ? UM[key].s : ''
-    }));
-  }
-  paint();
+  var act = function(){
+    var w = watchOf(key);
+    if (w){
+      HTAuth.remove('fin_watch_' + w.id);
+    } else {
+      var id = String(Date.now()) + '_' + key;
+      HTAuth.set('fin_watch_' + id, JSON.stringify({
+        id: id, sym: key, mkt: '한국주식', target: '', memo: UM[key] ? UM[key].s : ''
+      }));
+    }
+    paint();
+  };
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+  act();
 });
 $('#extra').addEventListener('click', function(ev){
   var rm = ev.target.closest('[data-rm]');
   if (!rm) return;
-  localStorage.removeItem('fin_watch_' + rm.getAttribute('data-rm'));
+  if (window.HTAuth) HTAuth.remove('fin_watch_' + rm.getAttribute('data-rm'));
   paint();
 });
 $('#logList').addEventListener('click', function(ev){
   var rm = ev.target.closest('[data-log]');
   if (!rm) return;
-  localStorage.removeItem('fin_log_' + rm.getAttribute('data-log'));
+  if (window.HTAuth) HTAuth.remove('fin_log_' + rm.getAttribute('data-log'));
   paintLogs();
 });
 $('#formBtn').addEventListener('click', function(){
-  $('#addForm').classList.toggle('hide');
+  var act = function(){ $('#addForm').classList.toggle('hide'); };
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+  act();
 });
-$('#addWatchBtn').addEventListener('click', function(){
+function saveWatchForm(){
   var sym = $('#wSym').value.trim();
   if (!sym) return;
   var st = resolveInput(sym);
   var id = String(Date.now());
-  localStorage.setItem('fin_watch_' + id, JSON.stringify({
-    id: id, sym: st ? st.c : sym,
-    mkt: '한국주식',
-    target: $('#wTarget').value.trim(), memo: $('#wMemo').value.trim()
-  }));
+  if (window.HTAuth && HTAuth.isLoggedIn()){
+    HTAuth.set('fin_watch_' + id, JSON.stringify({
+      id: id, sym: st ? st.c : sym,
+      mkt: '한국주식',
+      target: $('#wTarget').value.trim(), memo: $('#wMemo').value.trim()
+    }));
+  }
   $('#wSym').value = '';
   $('#wTarget').value = '';
   $('#wMemo').value = '';
   $('#addForm').classList.add('hide');
   paint();
   fetchLive(true);
+}
+$('#addWatchBtn').addEventListener('click', function(){
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(saveWatchForm); return; }
+  saveWatchForm();
 });
-$('#addLogBtn').addEventListener('click', function(){
+function saveLogForm(){
   var sym = $('#lSym').value.trim();
   if (!sym) return;
   var id = String(Date.now());
-  localStorage.setItem('fin_log_' + id, JSON.stringify({
-    id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
-    sym: sym, amt: $('#lAmt').value.trim(), memo: $('#lMemo').value.trim()
-  }));
+  if (window.HTAuth && HTAuth.isLoggedIn()){
+    HTAuth.set('fin_log_' + id, JSON.stringify({
+      id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
+      sym: sym, amt: $('#lAmt').value.trim(), memo: $('#lMemo').value.trim()
+    }));
+  }
   $('#lSym').value = '';
   $('#lAmt').value = '';
   $('#lMemo').value = '';
   paintLogs();
+}
+$('#addLogBtn').addEventListener('click', function(){
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(saveLogForm); return; }
+  saveLogForm();
 });
 var searchTimer = null;
 $('#q').addEventListener('input', function(){
@@ -3908,23 +3947,13 @@ function pulsePaintMovers(){
   try { pulseNewsLoad(); } catch(e){}
 })();
 
+/* ── 로그인/로그아웃/계정 전환 → 새로고침 없이 즉시 다시 그리기 ── */
+function refreshAfterAuth(){
+  try { setView(VIEW); } catch(e){}
+}
+if (window.HTAuth) HTAuth.onChange(refreshAfterAuth);
+
 /* ── 시작 ── */
-(function seed(){
-  /* 예전 시드(비트코인)는 한 번만 정리하고 삼성전자를 시드로 둔다. */
-  if (localStorage.getItem('fin_seed_kospi_all')) return;
-  if (localStorage.getItem('fin_watch_seed_btc')) localStorage.removeItem('fin_watch_seed_btc');
-  if (localStorage.getItem('fin_seed_kospi100')){
-    localStorage.setItem('fin_seed_kospi_all', '1');
-    return;
-  }
-  if (!watches().length){
-    localStorage.setItem('fin_watch_seed_samsung', JSON.stringify({
-      id: 'seed_samsung', sym: '005930', mkt: '한국주식',
-      target: '', memo: '코스피 시총 1위 · 반도체 대장'
-    }));
-  }
-  localStorage.setItem('fin_seed_kospi_all', '1');
-})();
 (function initStatic(){
   var rows = $$('#board .row');
   for (var i = 0; i < rows.length; i++){

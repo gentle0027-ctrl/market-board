@@ -839,6 +839,7 @@
   </section>
 </div>
 
+<script src="../auth.js"></script>
 <script>
 (function(){
 'use strict';
@@ -895,14 +896,7 @@ function todayStr(){
   return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
 }
 function listByPrefix(prefix){
-  var out = [];
-  for (var i = 0; i < localStorage.length; i++){
-    var k = localStorage.key(i);
-    if (k && k.indexOf(prefix) === 0){
-      try { var o = JSON.parse(localStorage.getItem(k)); if (o) out.push(o); } catch(e){}
-    }
-  }
-  return out;
+  return (window.HTAuth ? HTAuth.list(prefix) : []);
 }
 function watches(){ return listByPrefix('nq_watch_'); }
 function logs(){ return listByPrefix('nq_log_'); }
@@ -914,10 +908,11 @@ function watchOf(key){
   return null;
 }
 function toggleWatch(key){
+  if (!window.HTAuth || !HTAuth.isLoggedIn()) return false;
   var w = watchOf(key);
-  if (w){ localStorage.removeItem('nq_watch_' + w.id); return false; }
+  if (w){ HTAuth.remove('nq_watch_' + w.id); return false; }
   var id = String(Date.now()) + '_' + key;
-  localStorage.setItem('nq_watch_' + id, JSON.stringify({
+  HTAuth.set('nq_watch_' + id, JSON.stringify({
     id: id, sym: key, target: '', memo: ''
   }));
   return true;
@@ -1836,7 +1831,23 @@ function setMode(m){
   }
 }
 
+function lockViewUI(){
+  if (window.HTAuth) HTAuth.setLocked(true);
+  var ids = ['hdr-market','hdr-watch','view-log','board','heat','heatLegend','heatHint','watchEmpty','moreWrap','meta','foot'];
+  for (var i = 0; i < ids.length; i++){
+    var el = document.getElementById(ids[i]);
+    if (el) el.classList.add('hide');
+  }
+  var ll = $('#logList'); if (ll) ll.textContent = '';
+  var wc = $('#wCount'); if (wc) wc.textContent = '0';
+}
+
 function paint(){
+  if ((VIEW === 'watch' || VIEW === 'log') && window.HTAuth && !HTAuth.isLoggedIn()){
+    lockViewUI();
+    return;
+  }
+  if (window.HTAuth) HTAuth.setLocked(false);
   if (VIEW === 'log'){ paintLogs(); return; }
   if (VIEW === 'watch'){ renderWatch(); return; }
   if (MODE === 'heat'){
@@ -1908,6 +1919,9 @@ function renderConds(){
 function setView(v){
   VIEW = v;
   $$('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-view') === v); });
+  var locked = (v === 'watch' || v === 'log') && !(window.HTAuth && HTAuth.isLoggedIn());
+  if (locked){ lockViewUI(); return; }
+  if (window.HTAuth) HTAuth.setLocked(false);
   $('#hdr-market').classList.toggle('hide', v !== 'market');
   $('#hdr-watch').classList.toggle('hide', v !== 'watch');
   $('#view-log').classList.toggle('hide', v !== 'log');
@@ -2349,7 +2363,14 @@ function newsClose(){
 
 /* ── 이벤트 ── */
 $$('.tab').forEach(function(t){
-  t.addEventListener('click', function(){ setView(t.getAttribute('data-view')); });
+  t.addEventListener('click', function(){
+    var v = t.getAttribute('data-view');
+    if ((v === 'watch' || v === 'log') && window.HTAuth && !HTAuth.isLoggedIn()){
+      HTAuth.requireAuth(function(){ setView(v); });
+      return;
+    }
+    setView(v);
+  });
 });
 $('#viewSwitch').addEventListener('click', function(ev){
   var b = ev.target.closest('[data-mode]');
@@ -2435,7 +2456,11 @@ $('#board').addEventListener('click', function(ev){
   if (ev.target.closest('.ch.alt')){ openTv(key); return; }   /* 상위 96 밖: 티커 복사 시트 */
   if (ev.target.closest('.ch')) return;          /* 정적 차트 링크는 그대로 동작 */
   if (ev.target.closest('.nb')){ newsOpen(key); return; }
-  if (ev.target.closest('.st')){ toggleWatch(key); paint(); return; }
+  if (ev.target.closest('.st')){
+    var act = function(){ toggleWatch(key); paint(); };
+    if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+    act(); return;
+  }
   skOpen(key);
 });
 $('#heat').addEventListener('click', function(ev){
@@ -2446,38 +2471,52 @@ $('#heat').addEventListener('click', function(ev){
 $('#logList').addEventListener('click', function(ev){
   var rm = ev.target.closest('[data-log]');
   if (!rm) return;
-  localStorage.removeItem('nq_log_' + rm.getAttribute('data-log'));
+  if (window.HTAuth) HTAuth.remove('nq_log_' + rm.getAttribute('data-log'));
   paintLogs();
 });
 $('#formBtn').addEventListener('click', function(){
-  $('#addForm').classList.toggle('hide');
+  var act = function(){ $('#addForm').classList.toggle('hide'); };
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+  act();
 });
-$('#addWatchBtn').addEventListener('click', function(){
+function saveWatchForm(){
   var sym = $('#wSym').value.trim().toUpperCase();
   if (!sym) return;
   var id = String(Date.now());
-  localStorage.setItem('nq_watch_' + id, JSON.stringify({
-    id: id, sym: sym,
-    target: $('#wTarget').value.trim(), memo: $('#wMemo').value.trim()
-  }));
+  if (window.HTAuth && HTAuth.isLoggedIn()){
+    HTAuth.set('nq_watch_' + id, JSON.stringify({
+      id: id, sym: sym,
+      target: $('#wTarget').value.trim(), memo: $('#wMemo').value.trim()
+    }));
+  }
   $('#wSym').value = '';
   $('#wTarget').value = '';
   $('#wMemo').value = '';
   $('#addForm').classList.add('hide');
   paint();
+}
+$('#addWatchBtn').addEventListener('click', function(){
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(saveWatchForm); return; }
+  saveWatchForm();
 });
-$('#addLogBtn').addEventListener('click', function(){
+function saveLogForm(){
   var sym = $('#lSym').value.trim();
   if (!sym) return;
   var id = String(Date.now());
-  localStorage.setItem('nq_log_' + id, JSON.stringify({
-    id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
-    sym: sym, amt: $('#lAmt').value.trim(), memo: $('#lMemo').value.trim()
-  }));
+  if (window.HTAuth && HTAuth.isLoggedIn()){
+    HTAuth.set('nq_log_' + id, JSON.stringify({
+      id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
+      sym: sym, amt: $('#lAmt').value.trim(), memo: $('#lMemo').value.trim()
+    }));
+  }
   $('#lSym').value = '';
   $('#lAmt').value = '';
   $('#lMemo').value = '';
   paintLogs();
+}
+$('#addLogBtn').addEventListener('click', function(){
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(saveLogForm); return; }
+  saveLogForm();
 });
 $('#syncBtn').addEventListener('click', function(){ fetchLive(true); });
 $('#tClose').addEventListener('click', closeTv);
@@ -2497,12 +2536,17 @@ $('#skNews').addEventListener('click', function(){
 });
 $('#skAdd').addEventListener('click', function(){
   if (!SK_KEY) return;
-  toggleWatch(SK_KEY);
-  paint();
-  var w = watchOf(SK_KEY);
-  var addBtn = $('#skAdd');
-  addBtn.className = w ? 'add on' : 'add';
-  addBtn.textContent = w ? '✓ 담김' : '＋ 담기';
+  var key = SK_KEY;
+  var act = function(){
+    toggleWatch(key);
+    paint();
+    var w = watchOf(key);
+    var addBtn = $('#skAdd');
+    addBtn.className = w ? 'add on' : 'add';
+    addBtn.textContent = w ? '✓ 담김' : '＋ 담기';
+  };
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+  act();
 });
 $('#skCard').addEventListener('click', function(){
   var key = SK_KEY;
@@ -2663,6 +2707,12 @@ function pulsePaintMovers(){
   try { pulsePaintMovers(); } catch(e){}
   try { pulseNewsLoad(); } catch(e){}
 })();
+
+/* ── 로그인/로그아웃/계정 전환 → 새로고침 없이 즉시 다시 그리기 ── */
+function refreshAfterAuth(){
+  try { setView(VIEW); } catch(e){}
+}
+if (window.HTAuth) HTAuth.onChange(refreshAfterAuth);
 
 /* ── 시작 ── */
 $('#lDate').value = todayStr();

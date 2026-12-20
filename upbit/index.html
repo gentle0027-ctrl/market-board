@@ -790,6 +790,7 @@
   </div>
 </div>
 
+<script src="../auth.js"></script>
 <script>
 (function(){
 'use strict';
@@ -831,23 +832,17 @@ function todayStr(){
   return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
 }
 function listByPrefix(prefix){
-  var out = [];
-  for (var i = 0; i < localStorage.length; i++){
-    var k = localStorage.key(i);
-    if (k && k.indexOf(prefix) === 0){
-      try { var o = JSON.parse(localStorage.getItem(k)); if (o) out.push(o); } catch(e){}
-    }
-  }
-  return out;
+  return (window.HTAuth ? HTAuth.list(prefix) : []);
 }
 function watches(){ return listByPrefix('ub_watch_'); }
 function logs(){ return listByPrefix('ub_log_'); }
 function watchKey(k){ return 'ub_watch_' + k; }
-function isWatched(k){ return !!localStorage.getItem(watchKey(k)); }
+function isWatched(k){ return !!(window.HTAuth && HTAuth.get(watchKey(k))); }
 function toggleWatch(k){
+  if (!window.HTAuth || !HTAuth.isLoggedIn()) return;
   try {
-    if (isWatched(k)) localStorage.removeItem(watchKey(k));
-    else localStorage.setItem(watchKey(k), JSON.stringify({k:k, at: new Date().toISOString()}));
+    if (isWatched(k)) HTAuth.remove(watchKey(k));
+    else HTAuth.set(watchKey(k), JSON.stringify({k:k, at: new Date().toISOString()}));
   } catch(e){}
 }
 
@@ -1876,6 +1871,20 @@ function openNews(k){
 
 /* ── 그리기 ── */
 function paint(){
+  if ((VIEW === 'watch' || VIEW === 'log') && window.HTAuth && !HTAuth.isLoggedIn()){
+    HTAuth.setLocked(true);
+    $('#hdr-watch').classList.add('hide');
+    $('#view-log').classList.add('hide');
+    $('#heatWrap').classList.add('hide');
+    $('#list').classList.add('hide');
+    $('#meta').classList.add('hide');
+    $('#foot').classList.add('hide');
+    $('#watchEmpty').classList.add('hide');
+    var mb0 = $('#moreBtn'); if (mb0) mb0.classList.add('hide');
+    var ll0 = $('#logList'); if (ll0) ll0.textContent = '';
+    return;
+  }
+  if (window.HTAuth) HTAuth.setLocked(false);
   if (VIEW === 'board' || VIEW === 'watch') order();
   var res = applyFilter();
   var arr = rows();
@@ -1946,7 +1955,23 @@ function setView(v){
   VIEW = v;
   LIMIT = PAGE;
   if (v !== 'board'){ SEARCH = ''; var qi = $('#q'); if (qi) qi.value = ''; }
+  var locked = (v === 'watch' || v === 'log') && !(window.HTAuth && HTAuth.isLoggedIn());
   $$('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-view') === v); });
+  if (locked){
+    $('#hdr-board').classList.add('hide');
+    $('#hdr-watch').classList.add('hide');
+    $('#view-log').classList.add('hide');
+    $('#heatWrap').classList.add('hide');
+    $('#list').classList.add('hide');
+    $('#meta').classList.add('hide');
+    $('#foot').classList.add('hide');
+    $('#watchEmpty').classList.add('hide');
+    var mb = $('#moreBtn'); if (mb) mb.classList.add('hide');
+    var ll = $('#logList'); if (ll) ll.textContent = '';
+    if (window.HTAuth) HTAuth.setLocked(true);
+    return;
+  }
+  if (window.HTAuth) HTAuth.setLocked(false);
   $('#hdr-board').classList.toggle('hide', v !== 'board');
   $('#hdr-watch').classList.toggle('hide', v !== 'watch');
   $('#view-log').classList.toggle('hide', v !== 'log');
@@ -1988,7 +2013,14 @@ function fetchLive(force){
 
 /* ── 이벤트 ── */
 $$('.tab').forEach(function(t){
-  t.addEventListener('click', function(){ setView(t.getAttribute('data-view')); });
+  t.addEventListener('click', function(){
+    var v = t.getAttribute('data-view');
+    if ((v === 'watch' || v === 'log') && window.HTAuth && !HTAuth.isLoggedIn()){
+      HTAuth.requireAuth(function(){ setView(v); });
+      return;
+    }
+    setView(v);
+  });
 });
 $('#secChips').addEventListener('click', function(ev){
   var b = ev.target.closest('[data-sec]');
@@ -2077,7 +2109,11 @@ $('#list').addEventListener('click', function(ev){
   var nb = ev.target.closest('.nb');
   if (nb){ openNews(k); return; }
   var st = ev.target.closest('.st');
-  if (st){ toggleWatch(k); paint(); return; }
+  if (st){
+    var act = function(){ toggleWatch(k); paint(); };
+    if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+    act(); return;
+  }
   openDetail(k);
 });
 $('#heat').addEventListener('click', function(ev){
@@ -2098,9 +2134,9 @@ $('#dNews').addEventListener('click', function(){
 });
 $('#dStar').addEventListener('click', function(){
   if (!OPEN_K) return;
-  toggleWatch(OPEN_K);
-  paintDetail(OPEN_K);
-  paint();
+  var act = function(){ toggleWatch(OPEN_K); paintDetail(OPEN_K); paint(); };
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+  act();
 });
 $('#tClose').addEventListener('click', function(){ closeSheet('#tvSheet'); TV_K = null; });
 $('#tvSheet').addEventListener('click', function(ev){
@@ -2150,7 +2186,7 @@ function refreshCalc(){
 }
 $('#lPx').addEventListener('input', refreshCalc);
 $('#lQty').addEventListener('input', refreshCalc);
-$('#addLogBtn').addEventListener('click', function(){
+function saveLogEntry(){
   var sym = $('#lCoin').value.trim();
   if (!sym) { $('#lCoin').focus(); return; }
   var card = null, arr = rows();
@@ -2163,7 +2199,8 @@ $('#addLogBtn').addEventListener('click', function(){
   var key = card ? card.getAttribute('data-k') : sym.toUpperCase();
   var name = card ? card.querySelector('.nm').textContent.trim() : sym;
   var id = String(Date.now());
-  localStorage.setItem('ub_log_' + id, JSON.stringify({
+  if (!window.HTAuth || !HTAuth.isLoggedIn()) return;
+  HTAuth.set('ub_log_' + id, JSON.stringify({
     id: id, date: $('#lDate').value || todayStr(), side: $('#lSide').value,
     k: key, name: name, px: $('#lPx').value.trim(), qty: $('#lQty').value.trim(),
     memo: $('#lMemo').value.trim()
@@ -2171,11 +2208,15 @@ $('#addLogBtn').addEventListener('click', function(){
   $('#lCoin').value = ''; $('#lPx').value = ''; $('#lQty').value = ''; $('#lMemo').value = '';
   refreshCalc();
   paintLogs();
+}
+$('#addLogBtn').addEventListener('click', function(){
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(saveLogEntry); return; }
+  saveLogEntry();
 });
 $('#logList').addEventListener('click', function(ev){
   var rm = ev.target.closest('[data-log]');
   if (!rm) return;
-  localStorage.removeItem('ub_log_' + rm.getAttribute('data-log'));
+  if (window.HTAuth) HTAuth.remove('ub_log_' + rm.getAttribute('data-log'));
   paintLogs();
 });
 
@@ -2295,6 +2336,13 @@ function pulsePaintMovers(){
   try { pulsePaintMovers(); } catch(e){}
   try { pulseNewsLoad(); } catch(e){}
 })();
+
+/* ── 로그인/로그아웃/계정 전환 → 새로고침 없이 즉시 다시 그리기 ── */
+function refreshAfterAuth(){
+  try { setView(VIEW); } catch(e){}
+  if (OPEN_K && !$('#dSheet').classList.contains('hide')){ try { paintDetail(OPEN_K); } catch(e){} }
+}
+if (window.HTAuth) HTAuth.onChange(refreshAfterAuth);
 
 /* ── 시작 ── */
 $('#lDate').value = todayStr();

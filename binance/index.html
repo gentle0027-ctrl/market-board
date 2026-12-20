@@ -703,6 +703,7 @@ header.top{margin:0 -14px 8px;padding:calc(10px + env(safe-area-inset-top)) 14px
   </div>
 </div>
 
+<script src="../auth.js"></script>
 <script>
 var $ = function(s){ return document.querySelector(s); };
 var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -1497,22 +1498,15 @@ function heatRender(items){
 
 /* ── 관심종목 ─────────────────────────────── */
 function listByPrefix(prefix){
-  var out = [];
-  try {
-    for (var i = 0; i < localStorage.length; i++){
-      var k = localStorage.key(i);
-      if (k && k.indexOf(prefix) === 0) out.push(k);
-    }
-  } catch (e) {}
-  out.sort();
-  return out;
+  return (window.HTAuth ? HTAuth.list(prefix) : []);
 }
 function watchOf(key){
-  try { return localStorage.getItem('bn_watch_' + key); } catch (e) { return null; }
+  return (window.HTAuth ? HTAuth.get('bn_watch_' + key) : null);
 }
 function toggleWatch(key){
+  if (!window.HTAuth || !HTAuth.isLoggedIn()) return;
   if (watchOf(key)){
-    try { localStorage.removeItem('bn_watch_' + key); } catch (e) {}
+    HTAuth.remove('bn_watch_' + key);
   } else {
     var e = UM[key] || {};
     var m = {
@@ -1522,14 +1516,12 @@ function toggleWatch(key){
       sector: e.sc || '',
       at: new Date().toISOString()
     };
-    try { localStorage.setItem('bn_watch_' + key, JSON.stringify(m)); } catch (e) {}
+    HTAuth.set('bn_watch_' + key, JSON.stringify(m));
   }
   paint();
 }
 function watches(){
-  return listByPrefix('bn_watch_').map(function(k){
-    try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; }
-  }).filter(Boolean);
+  return listByPrefix('bn_watch_').filter(function(w){ return w && w.key; });
 }
 function paintWatch(){
   var box = $('#watchList'), ws = watches();
@@ -1554,8 +1546,12 @@ function paintWatch(){
 
 /* ── 매매일지 ─────────────────────────────── */
 function logs(){
-  return listByPrefix('bn_log_').map(function(k){
-    try { var o = JSON.parse(localStorage.getItem(k)); o._k = k; return o; } catch (e) { return null; }
+  if (!window.HTAuth) return [];
+  return HTAuth.entries('bn_log_').map(function(en){
+    var o = en.value;
+    if (!o || typeof o !== 'object') return null;
+    o._rel = en.key;
+    return o;
   }).filter(Boolean).sort(function(a, b){ return (b.at || '').localeCompare(a.at || ''); });
 }
 function paintLog(){
@@ -1568,7 +1564,7 @@ function paintLog(){
     var row = mk('div', 'jrow');
     var x = mk('button', 'x', '✕');
     x.type = 'button';
-    x.setAttribute('data-del', l._k);
+    x.setAttribute('data-del', l._rel);
     row.appendChild(x);
     var jt = mk('div', 'jt');
     jt.appendChild(mk('span', 'side ' + (l.side === 'sell' ? 'sell' : 'buy'),
@@ -1672,20 +1668,29 @@ function setView(v){
 }
 function setTab(t){
   S.tab = t;
+  var locked = (t !== 'market') && !(window.HTAuth && HTAuth.isLoggedIn());
   $$('#tabbar .tb').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === t); });
   var mkt = t === 'market';
-  $('#listView').classList.toggle('hide', !(mkt && S.view === 'list'));
-  $('#heatView').classList.toggle('hide', !(mkt && S.view === 'heat'));
-  $('#modeRow').style.display = mkt ? '' : 'none';
-  $('.searchrow').style.display = mkt ? '' : 'none';
-  var pgrid = $('.pulse-grid'); if (pgrid) pgrid.style.display = mkt ? '' : 'none';
-  $('#secChips').style.display = mkt ? '' : 'none';
-  $('#condChips').style.display = mkt ? '' : 'none';
-  $('.sortrow').style.display = mkt ? '' : 'none';
-  $('.hero').style.display = mkt ? '' : 'none';
-  $('#meta').style.display = mkt ? '' : 'none';
-  $('#watchView').classList.toggle('hide', t !== 'watch');
-  $('#logView').classList.toggle('hide', t !== 'log');
+  $('#listView').classList.toggle('hide', locked || !(mkt && S.view === 'list'));
+  $('#heatView').classList.toggle('hide', locked || !(mkt && S.view === 'heat'));
+  $('#modeRow').style.display = (mkt && !locked) ? '' : 'none';
+  $('.searchrow').style.display = (mkt && !locked) ? '' : 'none';
+  var pgrid = $('.pulse-grid'); if (pgrid) pgrid.style.display = (mkt && !locked) ? '' : 'none';
+  $('#secChips').style.display = (mkt && !locked) ? '' : 'none';
+  $('#condChips').style.display = (mkt && !locked) ? '' : 'none';
+  $('.sortrow').style.display = (mkt && !locked) ? '' : 'none';
+  $('.hero').style.display = (mkt && !locked) ? '' : 'none';
+  $('#meta').style.display = (mkt && !locked) ? '' : 'none';
+  $('#watchView').classList.toggle('hide', locked || t !== 'watch');
+  $('#logView').classList.toggle('hide', locked || t !== 'log');
+  if (window.HTAuth) HTAuth.setLocked(locked);
+  if (locked){
+    var wl = $('#watchList'); if (wl) wl.textContent = '';
+    var ll = $('#logList'); if (ll) ll.textContent = '';
+    var wc = $('#wcount'); if (wc) wc.textContent = '0';
+    var lc = $('#lcount'); if (lc) lc.textContent = '0';
+    return;
+  }
   if (mkt && S.view === 'heat') ensureAllQuotes();
   paint();
 }
@@ -1724,6 +1729,17 @@ function ensureQuotes(){
 
 function paint(){
   if (!U.length) return;
+  if (S.tab !== 'market' && window.HTAuth && !HTAuth.isLoggedIn()){
+    HTAuth.setLocked(true);
+    $('#watchView').classList.add('hide');
+    $('#logView').classList.add('hide');
+    var wl0 = $('#watchList'); if (wl0) wl0.textContent = '';
+    var ll0 = $('#logList'); if (ll0) ll0.textContent = '';
+    var wc0 = $('#wcount'); if (wc0) wc0.textContent = '0';
+    var lc0 = $('#lcount'); if (lc0) lc0.textContent = '0';
+    return;
+  }
+  if (window.HTAuth && S.tab === 'market') HTAuth.setLocked(false);
   var items = filtered();
   var shown = 0;
   if (S.tab === 'market'){
@@ -1780,7 +1796,14 @@ document.body.addEventListener('click', function(e){
   var vb = t.closest ? t.closest('.vb') : null;
   if (vb) { setView(vb.getAttribute('data-view')); return; }
   var tb = t.closest ? t.closest('.tb') : null;
-  if (tb) { setTab(tb.getAttribute('data-tab')); return; }
+  if (tb) {
+    var tabName = tb.getAttribute('data-tab');
+    if (tabName !== 'market' && window.HTAuth && !HTAuth.isLoggedIn()){
+      HTAuth.requireAuth(function(){ setTab(tabName); });
+      return;
+    }
+    setTab(tabName); return;
+  }
   var hm = t.closest ? t.closest('.hmenu') : null;
   if (hm) { openTile(hm.getAttribute('data-key')); return; }
   var chb = t.closest ? t.closest('.ch.alt') : null;
@@ -1790,13 +1813,20 @@ document.body.addEventListener('click', function(e){
     return;
   }
   var st = t.closest ? t.closest('.st') : null;
-  if (st) { toggleWatch(st.getAttribute('data-key')); return; }
+  if (st) {
+    var wk = st.getAttribute('data-key');
+    if (window.HTAuth && !HTAuth.isLoggedIn()){
+      HTAuth.requireAuth(function(){ toggleWatch(wk); });
+      return;
+    }
+    toggleWatch(wk); return;
+  }
   var nb = t.closest ? t.closest('.nb') : null;
   if (nb) { openNews(nb.getAttribute('data-key')); return; }
   var del = t.closest ? t.closest('[data-del]') : null;
   if (del){
     var k = del.getAttribute('data-del');
-    try { localStorage.removeItem(k); } catch (err) {}
+    if (window.HTAuth) HTAuth.remove(k);
     paint();
     return;
   }
@@ -1858,10 +1888,15 @@ $('#tileSheet').addEventListener('click', function(e){ if (e.target === this) cl
 $('#tNews').addEventListener('click', function(){ var k = TILE.key; closeTile(); if (k) openNews(k); });
 $('#tWatch').addEventListener('click', function(){
   if (!TILE.key) return;
-  toggleWatch(TILE.key);
-  var tw = $('#tWatch');
-  tw.textContent = watchOf(TILE.key) ? '✓ 관심종목' : '+ 관심종목';
-  tw.classList.toggle('on', !!watchOf(TILE.key));
+  var key = TILE.key;
+  var act = function(){
+    toggleWatch(key);
+    var tw = $('#tWatch');
+    tw.textContent = watchOf(key) ? '✓ 관심종목' : '+ 관심종목';
+    tw.classList.toggle('on', !!watchOf(key));
+  };
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(act); return; }
+  act();
 });
 $('#tCard').addEventListener('click', function(){
   var k = TILE.key;
@@ -1884,8 +1919,7 @@ $('#tCard').addEventListener('click', function(){
 $('#newsSheet').addEventListener('click', function(e){
   if (e.target === this) closeNews();
 });
-$('#logForm').addEventListener('submit', function(e){
-  e.preventDefault();
+function saveLogForm(){
   var tick = ($('#fSym').value || '').trim().toUpperCase().replace(/USDT\.P$/, '');
   if (!tick) return;
   var key = tick + 'USDT.P';
@@ -1900,11 +1934,16 @@ $('#logForm').addEventListener('submit', function(e){
     memo: ($('#fMemo').value || '').trim(),
     at: new Date().toISOString()
   };
-  try {
-    localStorage.setItem('bn_log_' + Date.now(), JSON.stringify(rec));
-  } catch (err) {}
+  if (window.HTAuth && HTAuth.isLoggedIn()){
+    HTAuth.set('bn_log_' + Date.now(), JSON.stringify(rec));
+  }
   $('#fSym').value = ''; $('#fPx').value = ''; $('#fQty').value = ''; $('#fMemo').value = '';
   paintLog();
+}
+$('#logForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  if (window.HTAuth && !HTAuth.isLoggedIn()){ HTAuth.requireAuth(saveLogForm); return; }
+  saveLogForm();
 });
 window.addEventListener('resize', function(){
   if (S.tab === 'market' && S.view === 'heat') heatRender(filtered());
@@ -2053,6 +2092,21 @@ function pulsePaintMovers(){
   try { pulsePaintMovers(); } catch(e){}
   try { pulseNewsLoad(); } catch(e){}
 })();
+
+/* ── 로그인/로그아웃/계정 전환 → 새로고침 없이 즉시 다시 그리기 ── */
+function refreshAfterAuth(){
+  try { setTab(S.tab); } catch(e){}
+  try {
+    if (TILE.key){
+      var tw = $('#tWatch');
+      if (tw){
+        tw.textContent = watchOf(TILE.key) ? '✓ 관심종목' : '+ 관심종목';
+        tw.classList.toggle('on', !!watchOf(TILE.key));
+      }
+    }
+  } catch(e){}
+}
+if (window.HTAuth) HTAuth.onChange(refreshAfterAuth);
 
 /* ── 시작 ─────────────────────────────────── */
 (function boot(){
