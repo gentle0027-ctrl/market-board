@@ -1,0 +1,17 @@
+name = "hoyatech-tg-bot"
+main = "hoyatech-tg-bot.js"
+compatibility_date = "2024-11-01"
+
+# KV: hoyatech-user-data (hoyatech Pages의 USER_DATA와 같은 네임스페이스, 키 tg_watch_state 사용)
+[[kv_namespaces]]
+binding = "USER_DATA"
+id = "9866497eb14e400bac8f1689d7b9a3b5"
+
+[triggers]
+crons = ["*/5 * * * *", "0 * * * *"]
+
+[observability]
+enabled = true
+
+# 시크릿(저장소에 넣지 않음): Cloudflare Worker 설정에 TELEGRAM_BOT_TOKEN 으로 등록
+#   PUT /accounts/{account_id}/workers/scripts/hoyatech-tg-bot/secrets
