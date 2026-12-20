@@ -7,7 +7,7 @@
 <head>
 <script>
 (function(){
-  const origFetch = window.fetch;
+  const origFetch = window.fetch.bind(window);
   let cached = null;
   async function loadJson(){
     if (!cached){
@@ -16,11 +16,35 @@
     }
     return cached;
   }
+  async function dataFallback(){
+    const d = await loadJson();
+    return new Response(JSON.stringify(d), {status: 200, headers: {"Content-Type": "application/json"}});
+  }
+  /* api/load·refresh·prices·coins·stocks 만 가로챈다 (api/news·list·quote 는 그대로 통과) */
+  const API_RE = /(^|\/)api\/(load|refresh|prices|coins|stocks)(\?|$)/;
+  const host = (location.hostname || "").toLowerCase();
+  /* Cloudflare Pages(pages.dev) → 실제 Functions 호출 / GitHub Pages(github.io) → data.json
+     그 밖의 호스트는 api 응답이 ok + JSON 이면 Functions, 아니면 data.json 으로 fallback */
+  let apiMode = host.endsWith(".pages.dev") ? true
+    : ((host.endsWith(".github.io") || location.protocol === "file:") ? false : null);
+  function isJsonOk(r){
+    if (!r || !r.ok) return false;
+    const ct = (r.headers && r.headers.get && r.headers.get("content-type")) || "";
+    return ct.toLowerCase().indexOf("json") >= 0;
+  }
   window.fetch = async function(input, init){
     const url = typeof input === "string" ? input : (input && input.url) || "";
-    if (url.includes("api/load") || url.includes("api/refresh") || url.includes("api/prices") || url.includes("api/coins") || url.includes("api/stocks")){
-      const d = await loadJson();
-      return new Response(JSON.stringify(d), {status: 200, headers: {"Content-Type": "application/json"}});
+    if (API_RE.test(url)){
+      if (apiMode !== false){
+        try {
+          const r = await origFetch.apply(this, arguments);
+          if (isJsonOk(r)){ apiMode = true; return r; }
+          if (apiMode === null) apiMode = false;
+        } catch(e){
+          if (apiMode === null) apiMode = false;
+        }
+      }
+      return dataFallback();
     }
     return origFetch.apply(this, arguments);
   };
