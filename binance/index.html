@@ -394,6 +394,7 @@ header.top{
   font-size:12.5px;font-weight:600;
 }
 .more:active{border-color:rgba(240,185,11,.5);color:var(--yellow2)}
+.tv-tf-row{display:flex;gap:6px;margin:8px 0 10px}.tv-tf{flex:1;padding:8px 4px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font-size:12px;font-weight:700;cursor:pointer;text-align:center}.tv-tf.on{background:#f0b90b;color:#111;border-color:#f0b90b}
 </style>
 </head>
 <body>
@@ -602,6 +603,7 @@ header.top{
       <li>검색창(🔍)에 <b>붙여넣기</b>하면 이 코인 무기한 차트가 바로 떠요.</li>
       <li>복사가 안 됐으면 위 티커를 <b>길게 눌러 복사</b>하세요.</li>
     </ol>
+    <div class="tv-tf-row" id="tvTfRow"><button type="button" class="tv-tf" data-tf="240" data-lbl="4시간">단기 · 4시간</button><button type="button" class="tv-tf on" data-tf="D" data-lbl="1일">중기 · 1일</button><button type="button" class="tv-tf" data-tf="W" data-lbl="1주">장기 · 1주</button></div>
     <div class="tacts">
       <button type="button" class="tact" id="vCopy">티커 복사</button>
       <a class="tact tv-open" href="https://kr.tradingview.com/chart/">트레이딩뷰 열기 ↗</a>
@@ -898,6 +900,35 @@ function tvCopy(){
   var tk = tvTicker(TV_K);
   copyText(tk, function(ok){ tvBadge(ok, tk); });
 }
+
+var TV_TF = (function(){ try { return localStorage.getItem('tv_tf') || 'D'; } catch(e){ return 'D'; } })();
+var TV_TF_LBL = {'240':'4시간','D':'1일','W':'1주'};
+function syncTvLink(){
+  var row = document.getElementById('tvTfRow');
+  if (row) {
+    var btns = row.querySelectorAll('.tv-tf');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('on', btns[i].getAttribute('data-tf') === TV_TF);
+    }
+  }
+  var a = document.querySelector('#tvSheet a.tv-open, #vSheet a.tv-open, .tv-open[href*="tradingview"]');
+  if (a && a.tagName === 'A') {
+    var tk = (typeof TV_K !== 'undefined' && TV_K) ? tvTicker(TV_K) : '';
+    a.href = tk ? ('https://kr.tradingview.com/chart/?symbol=' + encodeURIComponent(tk) + '&interval=' + TV_TF) : 'https://kr.tradingview.com/chart/';
+    a.textContent = '트레이딩뷰 열기 (' + (TV_TF_LBL[TV_TF] || '1일') + ') ↗';
+  }
+}
+(function(){
+  var row = document.getElementById('tvTfRow');
+  if (row) row.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('.tv-tf') : null;
+    if (!b) return;
+    TV_TF = b.getAttribute('data-tf') || 'D';
+    try { localStorage.setItem('tv_tf', TV_TF); } catch(e){}
+    syncTvLink();
+  });
+})();
+
 function openTv(key){
   TV_K = key;
   var e = UM[key] || {};
@@ -912,7 +943,7 @@ function openTv(key){
   st.className = 'tvstat';
   st.textContent = '티커를 복사하는 중…';
   $('#tvSheet').classList.add('open');
-  tvCopy();
+  tvCopy(); syncTvLink();
 }
 function closeTv(){ $('#tvSheet').classList.remove('open'); TV_K = null; }
 
