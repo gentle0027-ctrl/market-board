@@ -475,6 +475,8 @@
 .pulse-card{min-width:0;background:var(--panel,var(--card));border:1px solid var(--line);border-radius:14px;padding:10px 10px 8px;overflow:hidden}
 .pulse-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;min-width:0}
 .pulse-head h3{margin:0;font-size:12.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pulse-sort-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;padding:3px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.28);background:rgba(128,128,128,.12);color:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.2}
+.pulse-sort-btn:active{transform:scale(.96)}
 .pulse-head span{flex:0 0 auto;font-size:9.5px;color:var(--dim);white-space:nowrap}
 .pulse-news{display:flex;flex-direction:column;min-width:0}
 .pulse-news a{display:block;min-width:0;padding:6px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
@@ -539,6 +541,25 @@
     <div class="tape"><div class="tape-in" id="tape"></div></div>
   </header>
 
+  <!-- 집계판 아래 좌·우 2단 패널: 최근 뉴스 · 실시간 급등종목 -->
+    <div class="pulse-grid" id="pulseGrid">
+      <section class="pulse-card" aria-label="최근 뉴스">
+        <div class="pulse-head"><h3>📰 최근 뉴스</h3><span id="pulseNewsAt"></span></div>
+        <div class="pulse-news" id="pulseNews">
+          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
+          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
+          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
+          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
+          <div class="pulse-empty" id="pulseNewsMsg">뉴스를 불러오는 중…</div>
+        </div>
+      </section>
+      <section class="pulse-card" aria-label="실시간 급등종목">
+        <div class="pulse-head"><h3 id="pulseMoverTitle">🚀 실시간 급등종목</h3><button type="button" class="pulse-sort-btn" id="pulseSortBtn" aria-label="급등 급락 정렬 전환">▼ 급등</button></div>
+        <div class="pulse-movers" id="pulseMovers"><div class="pulse-empty">시세를 불러오는 중…</div></div>
+      </section>
+    </div>
+
+
   <nav class="tabs">
     <button class="tab on" type="button" data-view="market">📊 보드</button>
     <button class="tab" type="button" data-view="watch">⭐ 관심종목</button>
@@ -553,24 +574,7 @@
     <div class="qrow" id="qRow">
       <input class="qin" type="search" id="qInput" placeholder="종목 검색 — 티커·회사명 (예: WDAY, 워크데이)" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="search" aria-label="종목 검색">
     </div>
-    <!-- 검색창 아래 좌·우 2단 패널: 최근 뉴스 · 실시간 급등종목 -->
-    <div class="pulse-grid" id="pulseGrid">
-      <section class="pulse-card" aria-label="최근 뉴스">
-        <div class="pulse-head"><h3>📰 최근 뉴스</h3><span id="pulseNewsAt"></span></div>
-        <div class="pulse-news" id="pulseNews">
-          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
-          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
-          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
-          <a class="pn-a hide" href="https://news.google.com/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener noreferrer"><span class="pn-t"></span><span class="pn-m"></span></a>
-          <div class="pulse-empty" id="pulseNewsMsg">뉴스를 불러오는 중…</div>
-        </div>
-      </section>
-      <section class="pulse-card" aria-label="실시간 급등종목">
-        <div class="pulse-head"><h3>🚀 실시간 급등종목</h3><span>등락률순</span></div>
-        <div class="pulse-movers" id="pulseMovers"><div class="pulse-empty">시세를 불러오는 중…</div></div>
-      </section>
-    </div>
-    <div class="chips" id="secChips"></div>
+<div class="chips" id="secChips"></div>
     <div id="condChips" class="condchips">
       <div class="chips" id="condChg"></div>
       <div class="chips" id="condTech"></div>
@@ -2604,6 +2608,7 @@ function pulseNewsLoad(){
     })
     .catch(function(){ pulseNewsRender([]); });
 }
+var pulseMoverDir = 'up';
 function pulsePaintMovers(){
   var box = $('#pulseMovers'); if (!box) return;
   var arr = [], k;
@@ -2613,7 +2618,7 @@ function pulsePaintMovers(){
     if (!q || q.price == null || q.chg == null || isNaN(q.chg)) continue;
     arr.push({k:k, name:q.name || k, sym:k, pct:Number(q.chg), price:'$' + fmtPrice(q.price)});
   }
-  arr.sort(function(a, b){ return b.pct - a.pct; });
+  arr.sort(function(a, b){ return pulseMoverDir === 'down' ? (a.pct - b.pct) : (b.pct - a.pct); });
   arr = arr.slice(0, 5);
   if (!arr.length){
     if (box.getAttribute('data-empty') === '1') return;
@@ -2622,7 +2627,7 @@ function pulsePaintMovers(){
     box.appendChild(em); return;
   }
   box.removeAttribute('data-empty');
-  var sig = arr.map(function(x){ return x.k + ':' + x.pct.toFixed(2); }).join('|');
+  var sig = pulseMoverDir + '|' + arr.map(function(x){ return x.k + ':' + x.pct.toFixed(2); }).join('|');
   if (box.getAttribute('data-sig') === sig) return;
   box.setAttribute('data-sig', sig);
   box.textContent = '';
@@ -2642,6 +2647,14 @@ function pulsePaintMovers(){
   }
 }
 (function(){
+  var psb = $('#pulseSortBtn');
+  if (psb) psb.addEventListener('click', function(){
+    pulseMoverDir = (pulseMoverDir === 'up') ? 'down' : 'up';
+    var tt = $('#pulseMoverTitle');
+    if (tt) tt.textContent = (pulseMoverDir === 'down') ? '📉 실시간 급락종목' : '🚀 실시간 급등종목';
+    psb.textContent = (pulseMoverDir === 'down') ? '▲ 급락' : '▼ 급등';
+    pulsePaintMovers();
+  });
   var pm = $('#pulseMovers');
   if (pm) pm.addEventListener('click', function(ev){
     var b = ev.target && ev.target.closest ? ev.target.closest('.pulse-mover') : null;
