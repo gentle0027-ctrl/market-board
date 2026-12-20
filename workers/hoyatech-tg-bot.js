@@ -225,7 +225,7 @@ async function sendTelegram(env, chatId, html, replyMarkup) {
 }
 
 // 여러 방(1:1 + 채널)에 같은 메시지를 보낸다. 한 방이 실패해도 나머지는 계속 보낸다.
-async function broadcast(env, html, replyMarkup) {
+async function broadcast(env, html, replyMarkup, kind) {
   const results = [];
   for (const chatId of TARGET_CHAT_IDS) {
     try {
@@ -236,6 +236,16 @@ async function broadcast(env, html, replyMarkup) {
       console.error("broadcast failed chat=" + chatId + ": " + err);
       results.push({ chatId, ok: false, error: err });
     }
+  }
+  try {
+    if (env && env.USER_DATA) {
+      await env.USER_DATA.put(
+        "tg_last_broadcast",
+        JSON.stringify({ at: new Date().toISOString(), kind: kind || "", results })
+      );
+    }
+  } catch (e) {
+    /* 기록 실패는 무시 */
   }
   return results;
 }
@@ -453,7 +463,7 @@ async function runHourly(env) {
   const body = models.map(briefingSection).join("\n\n");
   const text = head + "\n\n" + body + "\n\n🕐 " + now.hm + " KST 기준";
 
-  await broadcast(env, text, { inline_keyboard: BUTTON_ROWS });
+  await broadcast(env, text, { inline_keyboard: BUTTON_ROWS }, "hourly");
 }
 
 // ---------------------------------------------------------------------------
@@ -641,7 +651,7 @@ async function runWatch(env) {
     }
   }
 
-  await broadcast(env, lines.join("\n"));
+  await broadcast(env, lines.join("\n"), null, "watch");
 }
 
 // ---------------------------------------------------------------------------
