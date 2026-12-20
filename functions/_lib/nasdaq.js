@@ -548,7 +548,22 @@ export async function handleQuote(context) {
 // ---------------------------------------------------------------------------
 async function newsTarget(context) {
   const key = queryParam(context, "key").trim().toUpperCase();
-  if (!key) return { key: "MARKET", name: "나스닥", en: "NASDAQ", ticker: "NASDAQ", ncode: "", strict: false };  // 시장 전체 최근 뉴스
+  if (!key) {
+    // 시장 전체 최근 뉴스: 시총 상위 4종목의 네이버 해외주식 뉴스를 합쳐 최신순으로
+    const raw = await fullRaw(false);
+    const ncodes = [];
+    if (raw && raw.data && raw.mranks) {
+      const seen = new Set();
+      for (let i = 0; i < raw.data.length && ncodes.length < 4; i++) {
+        const r = raw.mranks[i];
+        if (!r || seen.has(r)) continue;
+        seen.add(r);
+        const sym = symOf(raw.data[i]);
+        if (sym && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(sym)) ncodes.push(sym + ".O");
+      }
+    }
+    return { key: "MARKET", name: "나스닥", en: "NASDAQ", ticker: "NASDAQ", ncode: "", ncodes, strict: false, market: true };
+  }
   if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(key)) return null;
   const cur = CURATED[key];
   const uni = await fullRaw(false);
@@ -588,6 +603,12 @@ async function newsNaverUs(ncode) {
 async function newsFetch(target) {
   let rows = [];
   let src = "";
+  if (target.market) {
+    for (const nc of (target.ncodes || [])) {
+      try { rows = rows.concat(await newsNaverUs(nc)); } catch (e) {}
+    }
+    return { items: newsFinish(rows), src: rows.length ? "naver" : "none" };
+  }
   try {
     rows = await newsNaverUs(target.ncode);
     src = "naver";

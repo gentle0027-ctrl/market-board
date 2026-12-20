@@ -546,7 +546,7 @@ async function newsTarget(context) {
   const hit = key ? rows.find((r) => r[0] === key.toUpperCase()) : null;
   if (hit) return { ckey: hit[0], name: hit[1], ticker: hit[0], mk: "kr", code: hit[0] };
   const raw = name || sym || key;
-  if (!raw) return { ckey: "MARKET", name: "코스피", ticker: "KOSPI", mk: "kr", code: null };  // 시장 전체 최근 뉴스
+  if (!raw) return { ckey: "MARKET", name: "코스피", ticker: "KOSPI", mk: "kr", code: null, market: true };  // 시장 전체 최근 뉴스
   const kr = resolveKr(raw, rows);
   if (kr) return kr;
   return { ckey: "y:" + raw.toUpperCase(), name: name || raw, ticker: raw, mk: "us", code: null };
@@ -577,6 +577,17 @@ async function newsFetch(target) {
   const name = target.name || target.ticker || "";
   let rows = [];
   let src = "";
+  if (target.market) {
+    // 시장 전체 최근 뉴스: 시총 상위 3종목의 네이버 뉴스를 합쳐 최신순으로
+    let mrows = [];
+    try {
+      const uni = await universe();
+      for (const r of (uni.rows || []).slice(0, 3)) {
+        try { mrows = mrows.concat(await newsNaverKr(r[0])); } catch (e) {}
+      }
+    } catch (e) {}
+    return { items: newsFinish(mrows), src: mrows.length ? "naver" : "none" };
+  }
   if (target.code) {
     try {
       rows = await newsNaverKr(target.code);
