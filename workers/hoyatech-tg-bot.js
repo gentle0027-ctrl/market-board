@@ -12,6 +12,9 @@
 
 const API_BASE = "https://hoyatech.pages.dev";
 const DEFAULT_CHAT_ID = "8204847735";
+// 알림·브리핑을 보내는 방: 1:1 개인 봇방 + 쓰테크 채널
+// (-1005693706312 가 채널/그룹이라 실패할 수 있으므로 방마다 따로 시도하고 오류는 삼킨다)
+const TARGET_CHAT_IDS = ["8204847735", "-1005693706312"];
 const WATCH_KEY = "tg_watch_state";
 
 const SURGE_PCT = 10.0;
@@ -219,6 +222,22 @@ async function sendTelegram(env, chatId, html, replyMarkup) {
   };
   if (replyMarkup) payload.reply_markup = replyMarkup;
   return tgApi(env, "sendMessage", payload);
+}
+
+// 여러 방(1:1 + 채널)에 같은 메시지를 보낸다. 한 방이 실패해도 나머지는 계속 보낸다.
+async function broadcast(env, html, replyMarkup) {
+  const results = [];
+  for (const chatId of TARGET_CHAT_IDS) {
+    try {
+      await sendTelegram(env, chatId, html, replyMarkup);
+      results.push({ chatId, ok: true });
+    } catch (e) {
+      const err = String((e && e.message) || e);
+      console.error("broadcast failed chat=" + chatId + ": " + err);
+      results.push({ chatId, ok: false, error: err });
+    }
+  }
+  return results;
 }
 
 // ---------------------------------------------------------------------------
@@ -434,7 +453,7 @@ async function runHourly(env) {
   const body = models.map(briefingSection).join("\n\n");
   const text = head + "\n\n" + body + "\n\n🕐 " + now.hm + " KST 기준";
 
-  await sendTelegram(env, DEFAULT_CHAT_ID, text, { inline_keyboard: BUTTON_ROWS });
+  await broadcast(env, text, { inline_keyboard: BUTTON_ROWS });
 }
 
 // ---------------------------------------------------------------------------
@@ -622,7 +641,7 @@ async function runWatch(env) {
     }
   }
 
-  await sendTelegram(env, DEFAULT_CHAT_ID, lines.join("\n"));
+  await broadcast(env, lines.join("\n"));
 }
 
 // ---------------------------------------------------------------------------
@@ -680,7 +699,7 @@ async function processUpdate(env, update) {
     return;
   }
 
-  const msg = update.message;
+  const msg = update.message || update.channel_post;
   if (!msg) return;
   const text = String(msg.text || "").trim();
   if (!text.startsWith("/")) return;
