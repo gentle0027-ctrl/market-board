@@ -3,7 +3,7 @@ import {
   nowIso, num, roundTo, grade, edgeMemo, memGet, memSet,
   fetchJson, fetchPaprika, postTv, JSON_HEADERS_FETCH,
   newsFinish, newsFreshCount, newsRelevant, newsGoogle, newsBing,
-  ago, queryParam,
+  newsCryptoRss, newsYnaCrypto, ago, queryParam,
 } from "./common.js";
 import { SECTORS, COIN_META, TRADFI } from "./data/binance.js";
 
@@ -23,7 +23,7 @@ const KIMP_MIN = -30.0;
 const KIMP_MAX = 50.0;
 const TV_CHUNK = 400;
 const SNAPSHOT_TTL = 120;
-const NEWS_TTL = 480;
+const NEWS_TTL = 90;
 const LOAD_LIMIT = 58000;
 const CG_CHUNK = 250;
 
@@ -471,24 +471,51 @@ function newsTarget(context) {
 
 async function newsFetch(entry) {
   const name = entry.name, tag = entry.tick;
+  const marketWide = entry.key === "MARKET";
   let rows = [];
   let src = "";
   const primary = name.toLowerCase().includes(tag.toLowerCase()) ? name : name + " " + tag;
   try {
-    rows = await newsBing(primary, 3500);
-    src = "bing";
+    if (marketWide) {
+      // '가상화폐 시장' 같은 넓은 질의는 Bing 이 며칠 전 기사만 준다 → '비트코인'·'코인' 질의로
+      const [b1, b2] = await Promise.all([
+        newsBing("비트코인", 3500).catch(() => []),
+        newsBing("코인", 3500).catch(() => []),
+      ]);
+      rows = b1.concat(b2);
+      if (rows.length) src = "bing";
+    } else {
+      rows = await newsBing(primary, 3500);
+      src = "bing";
+    }
   } catch (e) { rows = []; }
-  rows = newsRelevant(rows, name, tag);
+  if (!marketWide) rows = newsRelevant(rows, name, tag);
+  // 국내 코인 매체 RSS + 연합뉴스 마켓 코인 기사 — 더 최신 기사를 합친다
+  try {
+    const extraRss = (await newsCryptoRss(name, marketWide ? "" : tag, marketWide, 3000)).concat(
+      marketWide ? await newsYnaCrypto(3000) : []
+    );
+    if (extraRss.length) {
+      rows = rows.concat(extraRss);
+      src = src ? src + "+rss" : "rss";
+    }
+  } catch (e) {}
   if (newsFreshCount(rows) < 4) {
     try {
-      rows = rows.concat(await newsGoogle(name + " " + tag + " 코인", false, 3500));
-      src = (src + "+google").replace(/^\+/, "");
+      const g = await newsGoogle(marketWide ? "비트코인 코인" : name + " " + tag + " 코인", false, 3500);
+      if (g.length) {
+        rows = rows.concat(g);
+        src = (src + "+google").replace(/^\+/, "");
+      }
     } catch (e) {}
   }
   if (newsFinish(rows).length < 3 || newsFreshCount(rows) < 4) {
     try {
-      rows = rows.concat(await newsGoogle(name + " 코인", false, 3500));
-      src = (src + "+google").replace(/^\+/, "");
+      const g = await newsGoogle(marketWide ? "가상화폐" : name + " 코인", false, 3500);
+      if (g.length) {
+        rows = rows.concat(g);
+        src = (src + "+google").replace(/^\+/, "");
+      }
     } catch (e) {}
   }
   return { items: newsFinish(rows), src: src || "none" };

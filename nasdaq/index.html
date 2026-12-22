@@ -479,6 +479,9 @@
 .pulse-sort-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;padding:3px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.28);background:rgba(128,128,128,.12);color:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.2}
 .pulse-sort-btn:active{transform:scale(.96)}
 .pulse-head span{flex:0 0 auto;font-size:9.5px;color:var(--dim);white-space:nowrap}
+#pulseNewsAt{cursor:pointer;-webkit-tap-highlight-color:transparent;padding:2px 0 2px 4px;user-select:none}
+#pulseNewsAt::after{content:" ↻";opacity:.55}
+#pulseNewsAt.loading{opacity:.55}
 .pulse-news{display:flex;flex-direction:column;min-width:0}
 .pulse-news a{display:block;min-width:0;padding:6px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
 .pulse-news a.hide{display:none}
@@ -2641,11 +2644,25 @@ function pulseNewsTake(d){
   items = items.slice().sort(function(a, b){ return (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0); });
   return items.slice(0, 4);
 }
+var pulseNewsLast = 0;
+var pulseNewsBusy = false;
 function pulseNewsAt(items){
   var at = $('#pulseNewsAt');
-  if (at) at.textContent = (items[0] && items[0].at) ? pulseAgo(items[0].at) : '';
+  if (at){
+    at.classList.remove('loading');
+    at.textContent = (items[0] && items[0].at) ? pulseAgo(items[0].at) : '';
+  }
 }
-function pulseNewsLoad(){
+function pulseNewsLoad(manual){
+  if (pulseNewsBusy) return;
+  pulseNewsBusy = true;
+  pulseNewsLast = Date.now();
+  var at = $('#pulseNewsAt');
+  if (manual && at){ at.classList.add('loading'); at.textContent = '확인 중…'; }
+  function done(){
+    pulseNewsBusy = false;
+    if (at && at.classList.contains('loading')){ at.classList.remove('loading'); at.textContent = ''; }
+  }
   fetch('api/news', { cache: 'no-store' })
     .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function(d){
@@ -2658,7 +2675,8 @@ function pulseNewsLoad(){
           if (fi.length){ pulseNewsRender(fi); pulseNewsAt(fi); } else pulseNewsRender([]);
         });
     })
-    .catch(function(){ pulseNewsRender([]); });
+    .catch(function(){ pulseNewsRender([]); })
+    .then(done, done);
 }
 var pulseMoverDir = 'up';
 function pulsePaintMovers(){
@@ -2714,6 +2732,23 @@ function pulsePaintMovers(){
   });
   try { pulsePaintMovers(); } catch(e){}
   try { pulseNewsLoad(); } catch(e){}
+})();
+/* ── 뉴스 자동 갱신: 3분마다 + 탭 복귀 시(1분 지났으면) + 시각을 누르면 즉시 ── */
+setInterval(function(){ if (!document.hidden) pulseNewsLoad(); }, 180000);
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden && Date.now() - pulseNewsLast >= 60000) pulseNewsLoad();
+});
+(function(){
+  var na = $('#pulseNewsAt');
+  if (!na) return;
+  na.setAttribute('role', 'button');
+  na.setAttribute('tabindex', '0');
+  na.setAttribute('title', '뉴스 새로고침');
+  na.setAttribute('aria-label', '뉴스 새로고침');
+  na.addEventListener('click', function(){ pulseNewsLoad(true); });
+  na.addEventListener('keydown', function(ev){
+    if (ev && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); pulseNewsLoad(true); }
+  });
 })();
 
 /* ── 로그인/로그아웃/계정 전환 → 새로고침 없이 즉시 다시 그리기 ── */

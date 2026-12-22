@@ -15,7 +15,7 @@ const SCHEMA_VERSION = "cloudflare-2026-12-20.1";
 const QUOTE_TTL = 60;
 const SNAPSHOT_TTL = 180;
 const INDEX_TTL = 90;
-const NEWS_TTL = 480;
+const NEWS_TTL = 90;
 const LOAD_SIZE = 300;
 const LIST_LIMIT = 100;
 const LIST_LIMIT_MAX = 300;
@@ -604,9 +604,8 @@ async function newsFetch(target) {
   let rows = [];
   let src = "";
   if (target.market) {
-    for (const nc of (target.ncodes || [])) {
-      try { rows = rows.concat(await newsNaverUs(nc)); } catch (e) {}
-    }
+    const groups = await Promise.all((target.ncodes || []).map((nc) => newsNaverUs(nc).catch(() => [])));
+    for (const g of groups) rows = rows.concat(g);
     return { items: newsFinish(rows), src: rows.length ? "naver" : "none" };
   }
   try {

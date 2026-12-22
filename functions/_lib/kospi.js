@@ -17,7 +17,7 @@ const DEFAULT_SECTOR = "지주/기타";
 const STOCK_TTL = 12;
 const UNI_TTL = 6 * 3600;
 const TV_TTL = 300;
-const NEWS_TTL = 480;
+const NEWS_TTL = 90;
 const SNAPSHOT_TTL = 600;
 const LOAD_QUOTES = 320;
 const LOAD_LIMIT = 62000;
@@ -584,9 +584,8 @@ async function newsFetch(target) {
     let mrows = [];
     try {
       const uni = await universe();
-      for (const r of (uni.rows || []).slice(0, 3)) {
-        try { mrows = mrows.concat(await newsNaverKr(r[0])); } catch (e) {}
-      }
+      const groups = await Promise.all((uni.rows || []).slice(0, 3).map((r) => newsNaverKr(r[0]).catch(() => [])));
+      for (const g of groups) mrows = mrows.concat(g);
     } catch (e) {}
     return { items: newsFinish(mrows), src: mrows.length ? "naver" : "none" };
   }

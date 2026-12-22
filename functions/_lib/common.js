@@ -471,7 +471,7 @@ export function parseRss(xml) {
   for (const block of items) {
     let title = cleanText(pick(block, "title"));
     if (!title) continue;
-    let press = cleanText(pick(block, "News:Source") || pick(block, "source") || "", 24);
+    let press = cleanText(pick(block, "News:Source") || pick(block, "source") || pick(block, "dc:creator") || "", 24);
     if (press && title.endsWith(" - " + press)) {
       title = title.slice(0, -(press.length + 3)).trim();
     }
@@ -501,6 +501,39 @@ export async function newsBing(query, timeoutMs = 3500) {
   const params = new URLSearchParams({ q: query, format: "RSS", setlang: "ko", cc: "KR" });
   const xml = await fetchText("https://www.bing.com/news/search?" + params.toString(), { headers: NEWS_HEADERS }, timeoutMs);
   return parseRss(xml);
+}
+
+export async function newsRss(url, timeoutMs = 3500) {
+  const xml = await fetchText(url, { headers: NEWS_HEADERS }, timeoutMs);
+  return parseRss(xml);
+}
+
+// 국내 코인 전문 매체 RSS(블록미디어·코인텔레그래프 코리아).
+// Google News RSS 는 Cloudflare 출구 IP 에서 막혀서, CF 에서 실제로 받아지는 코인 RSS 를 쓴다.
+const COIN_NEWS_RE = /비트코인|이더리움|가상자산|가상화폐|암호화폐|알트코인|스테이블코인|디지털자산|블록체인|코인인사이트|코인베이스|업비트|빗썸|리플|솔라나|도지코인|테더/i;
+
+export async function newsCryptoRss(name, tag, marketWide, timeoutMs = 3000) {
+  const [bm, ct] = await Promise.all([
+    newsRss("https://www.blockmedia.co.kr/feed", timeoutMs).catch(() => []),
+    newsRss("https://kr.cointelegraph.com/rss", timeoutMs).catch(() => []),
+  ]);
+  for (const r of ct) { if (!r.p) r.p = "Cointelegraph"; }
+  let rows = bm.concat(ct);
+  if (!marketWide && (name || tag)) {
+    const low = String(name || "").toLowerCase();
+    const t = String(tag || "").toLowerCase();
+    const pat = t ? new RegExp("(?<![a-z0-9])" + escapeRegExp(t) + "(?![a-z0-9])") : null;
+    rows = rows.filter((row) => {
+      const text = ((row.t || "") + " " + (row.s || "")).toLowerCase();
+      return (low && text.includes(low)) || (pat && pat.test(text));
+    });
+  }
+  return rows;
+}
+
+export async function newsYnaCrypto(timeoutMs = 3000) {
+  const rows = await newsRss("https://www.yna.co.kr/rss/market.xml", timeoutMs).catch(() => []);
+  return rows.filter((r) => COIN_NEWS_RE.test((r.t || "") + " " + (r.s || "")));
 }
 
 export function newsCacheKey(market, key) {
