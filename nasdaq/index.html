@@ -27,6 +27,7 @@
      그 밖의 호스트는 api 응답이 ok + JSON 이면 Functions, 아니면 data.json 으로 fallback */
   let apiMode = host.endsWith(".pages.dev") ? true
     : ((host.endsWith(".github.io") || location.protocol === "file:") ? false : null);
+  window.__marketFallback = (apiMode === false);
   function isJsonOk(r){
     if (!r || !r.ok) return false;
     const ct = (r.headers && r.headers.get && r.headers.get("content-type")) || "";
@@ -582,14 +583,13 @@
       <div class="chips" id="condMcap"></div>
     </div>
     <div class="sorts" id="sortRow">
-      <button class="sort on" type="button" data-sort="mcap"><i>↓</i> 시총</button>
-      <button class="sort" type="button" data-sort="rate"><i>↓</i> 등락률</button>
+      <button class="sort" type="button" data-sort="mcap"><i>↓</i> 시총</button>
+      <button class="sort on" type="button" data-sort="rate"><i>↓</i> 등락률</button>
       <button class="sort" type="button" data-sort="vol"><i>↓</i> 거래대금</button>
       <button class="sort" type="button" data-sort="price"><i>↓</i> 현재가</button>
       <button class="sort" type="button" data-sort="tech"><i>↓</i> 테크니컬</button>
     </div>
     <div class="heat-hint hide" id="heatHint">시총 상위 100종목 · 타일 <b>크기 = 시가총액</b> · <b>색 = 등락률</b> · 탭하면 차트·뉴스·담기</div>
-  </div>
   </div>
 
   <div id="hdr-watch" class="hide">
@@ -871,9 +871,9 @@ var CHG_DEFS = [['up','📈 상승(>0%)'],['down','📉 하락(<0%)'],['surge','
 var TECH_DEFS = [['buy','🟢 매수(BUY/STRONG_BUY)'],['neutral','⚪ 중립(NEUTRAL)'],['sell','🔴 매도(SELL/STRONG_SELL)']];
 var TURN_DEFS = [['t10m','💰 1천만$↑'],['t100m','💰 1억$↑'],['t1b','💰 10억$↑']];
 var MCAP_DEFS = [['mega','🏢 초대형($100B↑)'],['mid','🏢 중대형($10~100B)'],['small','🏢 중소형($10B↓)']];
-var SORT = 'mcap';
+var SORT = 'rate';      // 기본 정렬(등락률 ↓) — SORTS가 비어 있으면 이 값으로 정렬한다
 var DIR = -1;
-var SORTS = [{k:'mcap', d:-1}];
+var SORTS = [];         // 사용자가 고른 정렬만 담는다. 시총을 누르면 시총 단독 ↓ 정렬로 바뀐다
 var MODE = 'list';   // list | heat
 var LQ = '';         // 검색어
 var PAGE = 100;      // 더 보기 한 페이지
@@ -1193,17 +1193,18 @@ function fetchList(offset, limit, append){
 }
 function resetList(){
   if (listBusy){ listPending = true; return; }
-  LIST_KEYS = [];
   fetchList(0, PAGE, false);
 }
 function syncSortUI(){
   $$('#sortRow .sort').forEach(function(s){
     var sk = s.getAttribute('data-sort'), found = -1;
     for (var j = 0; j < SORTS.length; j++){ if (SORTS[j].k === sk){ found = j; break; } }
-    s.classList.toggle('on', found >= 0);
+    var isDefBtn = (SORTS.length === 0 && sk === SORT);
+    s.classList.toggle('on', found >= 0 || isDefBtn);
     var i = s.querySelector('i');
     if (i){
       if (found >= 0) i.textContent = (SORTS.length > 1 ? (found + 1) : '') + (SORTS[found].d < 0 ? '↓' : '↑');
+      else if (isDefBtn) i.textContent = (DIR < 0 ? '↓' : '↑');
       else i.textContent = '↓';
     }
   });
@@ -1245,7 +1246,9 @@ function paintRow(row){
     var cls = chgClass(q.chg);
     chg.className = 'chg ' + cls;
     chg.textContent = chgText(q.chg);
-    cap.textContent = q.mrank ? ('시총#' + q.mrank) : '시총';
+    cap.textContent = q.mcap != null
+      ? ('시총' + (q.mrank ? ' #' + q.mrank : '') + ' ' + fmtCap(q.mcap))
+      : (q.mrank ? ('시총 #' + q.mrank) : '시총');
     cap.title = q.mcap != null ? ('시가총액 ' + fmtCap(q.mcap)) : '';
     turn.textContent = fmtTurn(q.turn) + (q.stale ? '·저장' : '');
     turn.title = fmtVol(q.vol) ? ('거래량 ' + fmtVol(q.vol)) : '';
@@ -1957,23 +1960,25 @@ function fetchLive(force){
       BEAT_OK = true;
       lastBeat = Date.now();
       if (first){
-        SORT = 'mcap'; DIR = -1; SEC = []; CHG = []; TECH = []; LQ = '';
+        SORT = 'rate'; DIR = -1; SORTS = []; SEC = []; CHG = []; TECH = []; LQ = '';
+        if (window.__marketFallback){
+          /* GitHub Pages 정적 사본은 data.json(시총 상위 300)만 있으니 시총순 그대로 보여 준다 */
+          SORT = 'mcap';
+          renderSectors();
+          renderConds();
+          syncSortUI();
+          paint();
+          return;
+        }
         renderSectors();
         renderConds();
         syncSortUI();
-        paint();
+        /* d.keys는 시총순 상위 300개라 기본 정렬(등락률) 목록은 api/list로 따로 받는다 */
+        resetList();
         return;
       }
       if (VIEW === 'market' && MODE === 'list'){
-        var isDefault = (!LQ && !SEC.length && !CHG.length && !TECH.length && SORT === 'mcap' && DIR === -1);
-        var loadKeys = d && d.keys ? d.keys.length : 0;
-        if (isDefault && LIST_KEYS.length <= loadKeys){
-          LIST_KEYS = (d.keys || []).slice();
-          TOTAL = d.totalCount || LIST_KEYS.length;
-          paint();
-        } else if (!listBusy){
-          fetchList(0, Math.min(LOAD_PAGE_MAX, Math.max(PAGE, LIST_KEYS.length)), false);
-        }
+        if (!listBusy) fetchList(0, Math.min(LOAD_PAGE_MAX, Math.max(PAGE, LIST_KEYS.length)), false);
         return;
       }
       paint();
@@ -2425,6 +2430,9 @@ $('#sortRow').addEventListener('click', function(ev){
     if (SORTS.length === 1) SORTS[0].d = -SORTS[0].d;
     else if (SORTS[idx].d === defD) SORTS[idx].d = -SORTS[idx].d;
     else SORTS.splice(idx, 1);
+  } else if (SORTS.length === 0 && key === SORT){
+    /* 지금 기본 정렬로 보고 있는 버튼을 누르면 방향만 뒤집는다 */
+    SORTS.push({k:key, d:-DIR});
   } else {
     SORTS.push({k:key, d:defD});
   }

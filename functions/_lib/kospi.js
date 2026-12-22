@@ -113,7 +113,9 @@ async function buildUniverse() {
     const tvIndustry = tv[1] ? String(tv[1]) : "";
     const sector = SECTOR_FIX[code] || sectorOf(name, tvSector, tvIndustry);
     const tvCap = tv[2] !== undefined && tv[2] !== null && tv[2] !== "" ? num(tv[2]) : null;
-    const cap = tvCap || navcap || 0;
+    // 표시·정렬에 쓰는 실시간 시가총액(q.mcap = 네이버 marketValue)과 같은 출처인 네이버 값을 우선해
+    // 시총 순위(#N)가 화면에 보이는 시총 금액과 어긋나지 않게 한다 (TV 값은 네이버 값이 없을 때만)
+    const cap = navcap || tvCap || 0;
     rows.push({ code, name, sec: sector, cap });
   }
   rows.sort((a, b) => b.cap - a.cap);
@@ -128,7 +130,7 @@ export async function universe(force = false) {
     const v = await buildUniverse().catch(() => null);
     if (v) { memSet("kospi:uni", v, UNI_TTL); return v; }
   }
-  const v = await edgeMemo("kospi:uni:v1", UNI_TTL, buildUniverse);
+  const v = await edgeMemo("kospi:uni:v2", UNI_TTL, buildUniverse);
   if (v && v.rows && v.rows.length) return v;
   const prev = memGet("kospi:uni");
   return prev || { sectors: SECTORS, rows: [] };

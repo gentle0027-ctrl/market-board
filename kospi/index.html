@@ -2189,9 +2189,9 @@ var CHG_DEFS = [['up','📈 상승(>0%)'],['down','📉 하락(<0%)'],['surge','
 var TECH_DEFS = [['buy','🟢 매수(BUY/STRONG_BUY)'],['neutral','⚪ 중립(NEUTRAL)'],['sell','🔴 매도(SELL/STRONG_SELL)']];
 var TURN_DEFS = [['t10','💰 10억↑'],['t100','💰 100억↑'],['t1000','💰 1,000억↑']];
 var MCAP_DEFS = [['big','🏢 대형(10조↑)'],['mid','🏢 중형(1~10조)'],['small','🏢 소형(1조↓)']];
-var SORT = 'rate';
+var SORT = 'rate';     // 기본 정렬(등락률 ↓) — SORTS가 비어 있으면 이 값으로 정렬한다
 var DIR = -1;         // -1 내림, 1 오름
-var SORTS = [{k:'rate', d:-1}];
+var SORTS = [];       // 사용자가 고른 정렬만 담는다. 시총을 누르면 시총 단독 ↓ 정렬로 바뀐다
 var SEARCH = '';
 var PAGE = 100;       // 한 번에 그리는 종목 수(더 보기로 100씩 늘린다)
 var LIMIT = 100;
@@ -2515,12 +2515,12 @@ function passTurn(e){
   if (!TURN.length) return true;
   var q = Q[e.c];
   if (!q || q.turn == null) return false;
-  var t = Number(q.turn);
+  var t = Number(q.turn);   /* q.turn 단위: 억원 */
   for (var i = 0; i < TURN.length; i++){
     var c = TURN[i];
-    if (c === 't10' && t >= 1e9) return true;
-    if (c === 't100' && t >= 1e10) return true;
-    if (c === 't1000' && t >= 1e11) return true;
+    if (c === 't10' && t >= 10) return true;
+    if (c === 't100' && t >= 100) return true;
+    if (c === 't1000' && t >= 1000) return true;
   }
   return false;
 }
@@ -2528,12 +2528,12 @@ function passMcap(e){
   if (!MCAP.length) return true;
   var q = Q[e.c];
   if (!q || q.mcap == null) return false;
-  var m = Number(q.mcap);
+  var m = Number(q.mcap);   /* q.mcap 단위: 억원 (1조 = 1e4, 10조 = 1e5) */
   for (var i = 0; i < MCAP.length; i++){
     var c = MCAP[i];
-    if (c === 'big' && m >= 1e13) return true;
-    if (c === 'mid' && m >= 1e12 && m < 1e13) return true;
-    if (c === 'small' && m < 1e12) return true;
+    if (c === 'big' && m >= 100000) return true;
+    if (c === 'mid' && m >= 10000 && m < 100000) return true;
+    if (c === 'small' && m < 10000) return true;
   }
   return false;
 }
@@ -3701,6 +3701,9 @@ $('#sortRow').addEventListener('click', function(ev){
     if (SORTS.length === 1) SORTS[0].d = -SORTS[0].d;
     else if (SORTS[idx].d === defD) SORTS[idx].d = -SORTS[idx].d;
     else SORTS.splice(idx, 1);
+  } else if (SORTS.length === 0 && key === SORT){
+    /* 지금 기본 정렬로 보고 있는 버튼을 누르면 방향만 뒤집는다 */
+    SORTS.push({k:key, d:-DIR});
   } else {
     SORTS.push({k:key, d:defD});
   }
@@ -3708,10 +3711,12 @@ $('#sortRow').addEventListener('click', function(ev){
   $$('#sortRow .sort').forEach(function(s){
     var sk = s.getAttribute('data-sort'), found = -1;
     for (var j = 0; j < SORTS.length; j++){ if (SORTS[j].k === sk){ found = j; break; } }
-    s.classList.toggle('on', found >= 0);
+    var isDefBtn = (SORTS.length === 0 && sk === SORT);
+    s.classList.toggle('on', found >= 0 || isDefBtn);
     var i = s.querySelector('i');
     if (i){
       if (found >= 0) i.textContent = (SORTS.length > 1 ? (found + 1) : '') + (SORTS[found].d < 0 ? '↓' : '↑');
+      else if (isDefBtn) i.textContent = (DIR < 0 ? '↓' : '↑');
       else i.textContent = '↓';
     }
   });
